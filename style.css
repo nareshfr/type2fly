@@ -1,0 +1,287 @@
+@font-face{font-family:Barlow;src:url(assets/barlow-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Barlow;src:url(assets/barlow-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Display;src:url(assets/barlow-condensed-latin-800-italic.woff2);font-weight:800;font-style:italic}
+@font-face{font-family:Plex;src:url(assets/ibm-plex-mono-latin-500-normal.woff2);font-weight:500}
+:root{color-scheme:dark;--gold:#ffca52;--green:#68e8b1;--red:#ff836e;--muted:#a7bac9;--mono:Plex,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#0a1520;color:#fff;font:600 16px Barlow,sans-serif}
+button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;transition:background .14s,color .14s}
+button:focus-visible,input[type=checkbox]:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button[disabled]{cursor:default}
+main{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:470px}
+#sky{flex:1;min-height:0;position:relative;overflow:hidden;background:#81c1de;isolation:isolate}
+#world,.shade{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+.shade{background:linear-gradient(180deg,#071a306e,transparent 24%,transparent 70%,#03172dab)}
+header,.foot,.brand,nav,.label,.clock,.stat,.pace,.route,#flightState,#hint,.actions,.actions button{display:flex;align-items:center}
+header{justify-content:space-between}
+header{position:absolute;top:clamp(16px,3vh,34px);left:3.2vw;right:3.2vw}
+.brand{gap:11px;text-shadow:0 2px 8px #0a233844}
+.brand svg{width:54px;color:var(--gold);filter:drop-shadow(0 1px 4px #1032534d)}
+h1,h2{font:italic 800 32px/1 Display,sans-serif;letter-spacing:.025em;margin:0}
+.icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;flex:none}
+.clock{position:absolute;left:50%;transform:translateX(-50%);gap:10px}
+.clock{background:#0b2134bf;padding:7px 17px;border:1px solid #ffffff38;border-radius:9px;font:500 23px/1.2 var(--mono);letter-spacing:.04em}
+.clock svg{color:var(--gold)}
+nav{gap:9px}
+nav button{display:grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff42;border-radius:10px;background:#0c253d7d;backdrop-filter:blur(8px)}
+nav button:hover,.actions #secondary:hover{background:#25475d}
+.tape{position:absolute;top:52%;width:112px;height:min(39%,235px);transform:translateY(-50%);font:500 12px var(--mono);text-shadow:0 1px 4px #041529af;pointer-events:none}
+.tape canvas{width:100%;height:100%}
+#speed{left:3.4vw}#alt{right:3.4vw}
+.tapeTitle{position:absolute;top:-23px;font:700 12px Barlow;letter-spacing:.15em}
+#alt .tapeTitle{right:0}
+.value{position:absolute;top:50%;margin-top:-21px;display:flex;align-items:baseline;justify-content:center;gap:5px;padding:6px 11px;background:#081e31d9;min-width:90px;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%);padding-right:17px;border-radius:5px}
+#alt .value{right:0;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);padding:6px 10px 6px 17px}
+.value b{font:500 22px var(--mono)}
+.value small{font:700 12px Barlow;color:#d5e3ef;letter-spacing:.03em}
+.route,.band{position:absolute;bottom:calc(clamp(16px,3.2vh,38px) + 14px);height:32px;font-size:15px;gap:7px;text-shadow:0 1px 5px #05213e}
+.route{left:3.4vw}.route svg{width:17px}
+.band{right:3.4vw;color:#e5f0f8;display:flex;align-items:center;font-size:14px}
+.band strong{font:500 13px var(--mono);color:white}
+#flightState i{width:7px;height:7px;border-radius:50%;background:var(--status,var(--green));box-shadow:0 0 9px var(--status,var(--green))}
+.label{color:var(--gold);font-size:14px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;gap:10px}
+.label svg{width:23px;height:23px}
+/* The radio floats over the sky. Keep the horizon and runway uncovered. */
+.console,.foot,.guidance{
+  display:flex;align-items:center;position:absolute;left:50%;transform:translateX(-50%);
+  border:1px solid #e9f9ff63;
+  background:linear-gradient(125deg,#ffffff16,transparent 32%,#0318291a 70%,#e8f7ff0d),#0a2039ad;
+  box-shadow:inset 0 1px 0 #fff3,inset 0 -1px 0 #06203630,0 6px 22px #04254026;
+  -webkit-backdrop-filter:blur(17px) saturate(155%);backdrop-filter:blur(17px) saturate(155%);
+}
+.console{
+  top:clamp(76px,15.6vh,215px);width:min(76vw,1040px);padding:0 18px 0 24px;
+  min-height:clamp(70px,10vh,92px);border-radius:22px;
+  background:linear-gradient(110deg,#fff2,transparent 33%,#00254219 65%,#dffaff0f),#071f38ad;
+}
+.console .label{gap:9px;padding-right:20px;border-right:1px solid #fff4;line-height:2.15;flex:none;text-shadow:0 1px 4px #00163270;white-space:nowrap}
+.console .label svg{width:25px;height:25px}
+.copy{position:relative;min-width:0;flex:1;font:500 clamp(21px,2.12vw,32px)/1.6 var(--mono);cursor:text;user-select:none}
+#entry{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;cursor:text;font-size:16px}
+#lines{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 88%,transparent)}
+#stream{position:relative;left:36%;white-space:pre;font-variant-ligatures:none;text-shadow:0 1px 4px #011a3190}
+#past,#startTip{position:absolute;right:100%}
+#past{color:#94f6d6}
+#typed{color:var(--green)}
+#startTip{font:600 16px/1.5 Barlow,sans-serif;top:50%;transform:translateY(-50%);margin-right:22px;color:#f3fbff}
+#tail{color:white}
+#ahead{color:#e0edf6}
+.cursor{background:var(--gold);color:#10253a;border-radius:4px;text-shadow:none;box-shadow:0 0 0 1px var(--gold)}
+.cursor.error{color:white;background:#bd3437;box-shadow:0 0 0 1px var(--red)}
+#rollout{text-align:center;color:var(--green);font-size:.9em}
+.foot{bottom:clamp(16px,3.2vh,38px);border-radius:18px;padding:11px 14px 11px 22px;white-space:nowrap;color:#d8e9f4}
+.stat{gap:7px;font-size:14px}
+.stat+.stat,.pace{margin-left:clamp(12px,1.6vw,25px);padding-left:clamp(12px,1.6vw,25px);border-left:1px solid #e8f8ff38}
+.stat strong{font:500 17px var(--mono);color:white}
+.stat svg{margin-right:2px;color:#b9e0f5;width:18px}
+#segments{display:flex;gap:3px;margin-left:5px}
+#segments i{width:4px;height:13px;border-radius:1px;background:var(--green)}
+.pace{gap:12px;font-size:14px}
+.pace div{border:1px solid #ffffff25;border-radius:9px;display:flex;padding:3px;background:#03112170}
+.pace button{font:500 14px var(--mono);color:#edf6ff;border-radius:6px;padding:4px 11px}
+.pace button:enabled:hover{background:#315269}
+.pace button[aria-pressed=true]{background:var(--gold);color:#17202d}
+.guidance{bottom:calc(clamp(16px,3.2vh,38px) + 78px);padding:8px 16px;border-radius:24px;gap:14px;white-space:nowrap}
+#flightState{gap:8px;font:700 12px Barlow;text-transform:uppercase;letter-spacing:.1em}
+#hint{gap:8px;font:600 15px Barlow;border-left:1px solid #ffffff4d;padding-left:14px}
+#hint svg{width:18px;height:18px}
+dialog{border:1px solid #476070;background:#0c1c2b;color:#f1f7fc;width:min(92vw,465px);padding:32px;border-radius:18px;box-shadow:0 24px 100px #04132488}
+dialog::backdrop{background:#03132688;backdrop-filter:blur(6px)}
+h2{font-size:42px;margin:13px 0 19px;text-transform:uppercase}
+#details{font-size:17px;line-height:1.48;color:#c6d7e4}
+#details strong{color:white}
+#details p{margin:12px 0}
+#details label{display:flex;gap:8px;align-items:center;margin-top:18px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--gold);width:18px;height:18px;margin:0}
+.actions{gap:12px;margin-top:25px}
+.actions button{border-radius:8px;font-weight:700;gap:6px;justify-content:center;padding:12px 19px}
+#primary{background:var(--gold);color:#111e2c;flex:1}
+#primary:hover{background:#ffda84}
+#secondary{border:1px solid #526a80}
+[hidden]{display:none!important}
+#details dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+#details dt{font-size:14px;color:#b2c8d6}
+#details dd{margin:0;color:#fff;font:500 23px var(--mono)}
+/* Mission selector and timed cockpit command occupy existing HUD slots. */
+#modes{position:absolute;left:50%;transform:translateX(-50%);display:flex;border:1px solid #ffffff63;background:#0b2134c9;backdrop-filter:blur(9px);padding:4px;border-radius:11px}
+#modes button{font-weight:700;letter-spacing:.025em;border-radius:7px;padding:7px 21px}
+#modes button:hover{background:#244660}
+#modes [aria-pressed=true],#modes [aria-pressed=true]:hover{color:#0a1928;background:var(--gold)}
+.landing .clock svg{display:none}
+.landing .clock{font-size:17px;text-transform:uppercase;white-space:nowrap}
+#cockpit{min-height:70px;display:flex;align-items:center;gap:6%;padding:8px 8px 8px 26px}
+#command{display:flex;gap:.22em;align-items:center}
+#command b,#command kbd{font:500 1.15em/1.6 var(--mono);border-radius:6px;background-color:#1a3246;min-width:1.32em;text-align:center}
+#command kbd{font-size:.74em;padding:.38em .6em;color:#b4c6d1;margin-left:.36em}
+#command .done,#command .go{color:#072a25;background:var(--green)}
+#command .cursor{background:var(--gold)}
+#command .error{background:maroon}
+.timing{flex:1;font:700 16px Barlow}
+.cueText,.cueScale{display:flex;justify-content:space-between;align-items:center}
+#height,.cueScale{font:500 14px var(--mono)}
+.cueScale{font-size:12px;color:#b3c4d3}
+.cueScale span:nth-child(2){color:var(--green);position:relative;left:12%}
+.track{background:linear-gradient(90deg,#475e70 40%,#3ebe8a 40% 88.33%,#b64936 88.33%);height:10px;border-radius:4px;position:relative;margin:10px 0 8px}
+.track:after{content:'';position:absolute;left:63.33%;height:100%;width:3px;background:#122938}
+#needle{position:absolute;top:-5px;height:20px;width:4px;transform:translateX(-50%);background:white;box-shadow:0 0 5px #081a29;z-index:1}
+@media(max-width:1260px){
+  #segments{display:none}.route,.band{bottom:calc(clamp(16px,3.2vh,38px) + 88px)}
+  .console{width:82vw}
+}
+@media(max-width:900px){
+  .console{width:90vw;padding-left:16px;border-radius:18px}
+  .console .label{padding-right:12px}
+  .stat,.pace,.band{font-size:13px}.stat strong{font-size:16px}
+  .brand svg{width:44px}h1{font-size:27px}
+  .stat+.stat,.pace{margin-left:10px;padding-left:10px}
+  .pace button{padding:4px 8px}
+  .stat svg,.route,.band{display:none}
+  #modes button{font-size:14px;padding:6px 12px}
+  #cockpit{gap:4%;padding-left:14px}
+}
+@media(max-width:700px){
+  h1{font-size:21px}.brand{gap:5px}.brand svg{width:30px}.clock{font-size:17px;padding:5px 9px;gap:5px}.clock svg{width:16px}
+  nav{gap:5px}nav button{width:32px;height:32px}.icon{width:18px;height:18px}
+  #modes button{font-size:13px;padding:5px 9px}.landing .clock{font-size:13px}
+  .console{width:94vw;min-height:60px;padding:0 10px 0 13px;top:max(70px,14vh)}
+  .console .label{font-size:11px;letter-spacing:.08em;gap:5px}
+  .console .label svg{width:19px}
+  .copy{font-size:clamp(16px,3.6vw,21px)}
+  #startTip{font-size:13px;margin-right:12px}
+  .foot{padding:9px 11px;flex-wrap:wrap;justify-content:center;row-gap:8px;width:max-content;max-width:96vw}
+  .stat{font-size:12px;gap:4px}.stat strong{font-size:14px}.pace{gap:7px;font-size:12px}
+  .pace button{font-size:12px;padding:3px 7px}
+  #hint{font-size:13px}.guidance{bottom:calc(clamp(16px,3.2vh,38px) + 65px)}
+  .tape{transform:translateY(-50%) scale(.75);transform-origin:left}#alt{transform-origin:right}
+  #cockpit{height:auto;flex-direction:column;gap:4px;padding:8px}
+  .timing{width:100%;font-size:13px}.track{margin:6px 0;height:7px}#needle{height:16px}
+  .cueScale{font-size:10px}#command b{font-size:1em}
+}
+@media(max-width:560px){
+  .brand h1,.console #channel{display:none}#modes,.landing .clock{left:42%}
+  .pace{width:100%;justify-content:center;border:none;padding:0;margin:0}
+  .guidance{bottom:calc(clamp(16px,3.2vh,38px) + 85px);gap:6px;padding:7px 10px}
+  #flightState{font-size:10px;letter-spacing:.04em}#hint{padding-left:6px;font-size:12px}#hint svg{display:none!important}
+  #stream{left:clamp(8%,calc(100% - 13ch),35%)}
+  #startTip{font-size:11px}
+  #rollout{font-size:.82em}
+}
+@media(max-height:620px){
+  header{top:10px}.console{top:63px;min-height:55px}.copy{font-size:19px}
+  .foot{bottom:8px;padding-top:6px;padding-bottom:6px}
+  .guidance{bottom:66px;padding-block:6px}.tape{height:32%}
+  .route,.band{bottom:13px}.console.prompt{min-height:70px}
+}
+@media(max-height:620px) and (max-width:1260px){.route,.band{display:none}}
+@media(max-height:620px) and (max-width:560px){.guidance{bottom:87px}.copy{font-size:16px}}
+
+/* Five route segments sit under the current phase during a full flight. */
+#modes button{white-space:nowrap}
+#legs{display:none}
+.full .clock{flex-direction:column;gap:5px;padding:6px 14px 7px;font-size:15px;min-width:194px}
+.full #legs{width:100%;display:flex;gap:4px}
+#legs i{height:3px;flex:1;border-radius:4px;background:#ffffff40}
+#legs .current{background:var(--gold)}
+#legs .passed{background:var(--green)}
+.rotate .track{background:linear-gradient(90deg,#475e70 33.33%,#3ebe8a 33.33%)}
+.rotate .track:after{left:58.33%}
+.rotate .cueScale span:nth-child(2){left:8%}
+.full #details dd{font-size:19px}
+@media(max-width:960px){#modes button{padding-inline:11px}.brand h1{font-size:23px}}
+@media(max-width:775px){.brand h1{display:none}#modes button{font-size:13px;padding-inline:9px}}
+@media(max-width:590px){
+  #modes{left:38%}#modes button{font-size:11px;padding-inline:6px}.full .clock{min-width:140px;font-size:12px;left:41%}
+}
+@media(max-width:440px){.brand{visibility:hidden}#modes,.full .clock{left:0;transform:none}}
+@media(max-width:360px){#modes button{padding-inline:4px;font-size:10px}nav{gap:3px}nav button{width:27px}}
+
+h1 span{color:var(--gold)}
+
+#thrust{position:absolute;left:0;bottom:-22px;letter-spacing:.06em;color:#fff;background:#11283c99;padding:3px 7px;border-radius:5px;white-space:nowrap}
+.quick .cueScale,.quick .track:after{display:none}
+.quick .track{background:linear-gradient(90deg,#3ebe8a 0 72%,#dda840 72% 88%,#cd493a 88%)}
+.quick .cueText{gap:10px}
+.quick .timing{min-width:155px}
+.quick #command{font-size:clamp(12px,1.65vw,23px)}
+.quick #command .cursor{color:#132434}
+#command .cursor.error{color:white;background:#b53e3a}
+@media(max-width:980px){.quick .timing{font-size:14px}.quick #command{font-size:14px}}
+@media(max-width:570px){.quick #command{font-size:clamp(10px,3vw,14px)}}
+
+#weather{position:absolute;right:0;bottom:-22px;letter-spacing:.06em;color:white;background:#11283cbf;padding:3px 7px;border-radius:5px;text-transform:uppercase}
+#weather.rough{color:#ffd469}
+#nightBtn[aria-pressed=true]{color:var(--gold);background:#12243cdd}
+.console.urgent{background:linear-gradient(110deg,#551b2cef,#151f34ef);border-color:#fe9789;box-shadow:0 4px 24px #340a1944}
+.urgent .label{color:#ffb4a8}
+.urgent .quick .track{background:linear-gradient(90deg,#ed9456,#fa4d52)}
+.urgent #cueAction{color:#ffb4a8!important}
+@media(max-width:560px){.brand{display:none}header{justify-content:flex-end}#modes,.full .clock,.clock{left:0;transform:none}nav{gap:3px}nav button{width:29px}}
+@media(max-width:365px){#modes button{font-size:10px;padding-inline:3px}nav button{width:25px}}
+
+/* The camera and review controls sit outside the typing strip. */
+header{z-index:4}
+#cameraBtn[aria-expanded=true]{background:var(--gold);color:#102435}
+#lens,#review{border:1px solid #a9cae05c;background:#081c30ee;box-shadow:0 6px 28px #02122440;backdrop-filter:blur(16px);border-radius:15px}
+#lens output,#position{font:500 13px var(--mono);color:var(--gold);white-space:nowrap}
+input[type=range]{width:100%;margin:0;height:24px;accent-color:var(--gold);cursor:pointer}
+input[type=range]:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.ending :is(.console,.foot,.tape,.route,.guidance,.band,.clock,#helpBtn,#pauseBtn,#nightBtn,#modes){display:none!important}
+#review{display:flex;align-items:center;gap:15px;position:absolute;bottom:clamp(15px,4vh,50px);left:50%;transform:translateX(-50%);width:min(690px,94vw);padding:11px 15px}
+#review button,#closeReport{display:grid;place-items:center;height:40px;border:1px solid #fff4;border-radius:10px;min-width:40px}
+#review button:hover,#closeReport:hover,#watch:hover{background:#33566e}
+#review #playback{background:var(--gold);color:#081d31;border-radius:50%}
+#reportBtn{font-weight:700;padding:0 17px;white-space:nowrap}
+.scrub{flex:1;min-width:0}
+.scrub>div{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.scrub input{display:block}
+dialog.report{--result:#ff987b;width:min(94vw,556px);max-height:94dvh;overflow:auto;padding:27px 30px 26px;background:linear-gradient(158deg,#18354bf5,#0b1e30fa 41%,#09192afb);border-color:#b0cce14d;border-radius:22px;box-shadow:0 22px 90px #0012229c}
+dialog.report.won{--result:var(--green)}
+dialog.report::backdrop{background:#04142352;backdrop-filter:blur(3px)}
+#closeReport{position:absolute;right:20px;top:19px;min-width:35px;height:35px;padding:0}
+.report #kicker{font-size:12px;letter-spacing:.17em;color:var(--result)}
+.report #kicker::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 13px currentColor}
+.report h2{font-size:clamp(32px,5vw,48px);margin:12px 0 8px}
+.manifest,.profile>div,#details .facts div{display:flex;align-items:baseline;justify-content:space-between;gap:9px}
+.manifest{font-size:15px;color:#d1e2f0}
+.manifest span{white-space:nowrap;color:var(--muted)}
+#details .stats{grid-template-columns:repeat(3,1fr);border-block:1px solid #fff2;padding:14px 0;margin:17px 0 14px}
+#details .stats div+div{border-left:1px solid #fff2;padding-left:20px}
+#details .stats dt,.profile>div{font-weight:700;text-transform:uppercase;letter-spacing:.095em;font-size:12px;color:#aec3d4}
+#details .stats dd{margin-top:3px;font-size:clamp(18px,3.3vw,24px)}
+.profile span{letter-spacing:.02em;text-transform:none;font:500 13px var(--mono)}
+.profile svg{color:var(--result);width:100%;display:block;height:clamp(40px,8.3vh,76px);margin-top:6px}
+#details .facts{gap:6px 22px;margin:12px 0 17px}
+#details .facts div{border-bottom:1px solid #ffffff14;padding:3px 0 5px}
+#details .facts dd{font-size:14px;white-space:nowrap}
+#details .debrief{color:#dce9f3;line-height:1.4;margin:0;border-left:3px solid var(--result);padding-left:12px;font-size:15px}
+.report .actions{margin-top:20px;gap:9px}
+.report .actions button{padding:12px 15px}
+#watch{border:1px solid #66849a}
+#watch .icon{width:16px}
+@media(max-width:840px){nav{gap:5px}nav button{width:33px;height:33px}.brand h1{font-size:20px}}
+@media(max-width:650px){.brand{display:none}header{justify-content:flex-end}#modes,.clock,.full .clock{left:0;transform:none}nav{gap:3px}nav button{width:28px}.ending .brand{display:flex}.ending header{justify-content:space-between}}
+@media(max-width:490px){
+  dialog.report{padding:22px 18px 17px}.report #kicker{font-size:10px}
+  #closeReport{right:12px;top:11px}
+  #details .facts{grid-template-columns:1fr;gap:2px}#details .stats div+div{padding-left:8px}
+  #details .stats dd{font-size:16px}#details .stats dt{font-size:10px}
+  .manifest{font-size:13px}.report .actions button{font-size:13px;padding:11px 8px}
+  #review{padding:8px;gap:7px}#reportBtn{padding:0 7px;font-size:13px}#sceneLabel{display:none}
+  #position{font-size:11px}
+}
+@media(max-width:400px){nav button{width:24px}#modes button{padding-inline:4px;font-size:10px}}
+@media(max-height:680px){dialog.report{padding-block:19px}.report h2{font-size:34px;margin-block:7px}#details .stats{padding:8px 0;margin:10px 0}.report .actions{margin-top:13px}#details .facts{margin:9px 0;row-gap:2px}}
+
+/* One compact row fits between the upper controls and the first line of type. */
+#lens{position:absolute;display:grid;align-items:center;top:calc(clamp(16px,3vh,34px) + 47px);right:3.2vw;z-index:6;
+  grid-template-columns:auto minmax(96px,150px) 46px auto;
+  padding:5px 8px 5px 15px;gap:10px;border-radius:12px;font-size:14px}
+#lens output{grid-column:3;grid-row:1}
+#lens input{grid-column:2;grid-row:1}
+#lens button{display:grid;place-items:center;border-radius:6px;width:28px;height:28px}
+#lens button:hover{background:#31536a}
+#lens .icon{width:17px;height:17px}
+@media(max-height:710px) and (min-width:701px){main:has(#lens:not([hidden])) .console{top:112px}}
+@media(max-width:700px){#lens{top:calc(clamp(16px,3vh,34px) + 38px)}
+  main:has(#lens:not([hidden])) .console{top:max(112px,14vh)}}
+@media(max-width:410px){#lens{width:94vw;grid-template-columns:auto 1fr 42px auto;gap:6px;padding-left:10px;font-size:12px}}
