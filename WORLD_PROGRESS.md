@@ -2,7 +2,7 @@
 
 **Objective** — An independent, endlessly traversable environmental experience alongside the existing aviation game. The primary brief is [futuristic world version.md](futuristic%20world%20version.md). See [WORLD_DESIGN.md](WORLD_DESIGN.md) for the reference inventory and technical plan.
 
-**Current phase** — The user approved Phase 7 and its Amber Expanse after Midnight. The user approved the Phase 6.5 Holographic District expansion and requested a GitHub push before Phase 7. The original brief remains the design reference.
+**Current priority** — The [futuristic playable plan](FUTURISTIC_PLAYABLE_PLAN.md) supersedes the linear environmental roadmap. Preserve the original specification as the creative reference. Development is on hold at the user's request. The approved Amber Expanse is the current baseline at `1bc124d`. The next authorized implementation session should start by checking the worktree, recording a checkpoint and preparing the `futuristic-playable` branch. The phase table below records the prior roadmap and completed work.
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
@@ -151,4 +151,4 @@
 
 ## Next gate
 
-Open the [Phase 7 gallery](docs/validation/phase-7-review.html) or start at the [Amber approach](afterlight.html?district=amber). The user approved Phase 7 and authorized Phase 8A.
+Wait for the user to authorize work on the [futuristic playable plan](FUTURISTIC_PLAYABLE_PLAN.md).
