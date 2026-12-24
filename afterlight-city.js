@@ -2,13 +2,13 @@
 
 // Shared by the renderer and the offline clearance / capacity checks.
 const cityCapacity = {
-  box: 680, taper: 96, pyramid: 32, flare: 32, fin: 32,
+  box: 680, taper: 96, pyramid: 32, flare: 32, fin: 48,
   citadel: 24, shaft: 32, stack: 12, drum: 112, pipe: 32, light: 256, ring: 2
 };
 
 // X points across the route, d increases along it. Yaw turns a span in
 // plan and tilt inclines a beam in the span's vertical plane.
-function buildAfterlightCity(path, random, block, lamp, section, effect = () => {}, display = () => {}) {
+function buildAfterlightCity(path, random, block, lamp, section, effect = () => {}, display = () => {}, district = null, expansion = null) {
   const base = -460, length = AfterlightWorld.length;
   const steel = 0x1d2830, rim = 0x586772, iron = 0x38434a, recess = 0x101921;
   const stone = [0x394852, 0x303b44, 0x48545c, 0x263642, 0x3b4952, 0x504e4a];
@@ -246,7 +246,7 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
     const x = path.sample(d).x;
     const reach = Math.ceil(378*Math.abs(Math.sin(yaw))+41);
     const bounds = path.envelope(Math.max(0,d-reach), Math.min(length,d+reach));
-    const y = over ? bounds.high + (section === 0 ? 48 : range(61, 93)) : bounds.low - range(116, 194);
+    const y = over ? bounds.high + (type === 'gallery' ? 108 : section === 0 ? 48 : range(61, 93)) : bounds.low - range(116, 194);
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     function span(kind, u, v, p, w, h, depth, color, tilt = 0) {
       block(kind, x + u * cos - p * sin, y + v, d + u * sin + p * cos,
@@ -280,7 +280,16 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
     }
     for (const p of [-10, 10]) span('box', 0, -4, p, width, 8, 6, steel);
     span('box', 0, 1, 0, width, 3, 34, iron);
-    if (type === 'enclosed') {
+    if (type === 'gallery') {
+      span('box',0,9,0,width,14,27,recess);
+      span('box',0,18,0,width,6,33,steel);
+      for (let i=-43;i<=43;i++) {
+        span('box',i*7,9,-14,1,15,2,iron);
+        if (i%27===1 || i%27===2 || i%27===-9)
+          span('light',i*7+3.5,7,-14,5,.82,.6,copper);
+      }
+      for (const k of [-1,1]) span('box',0,-9,k*13,width,2,2,rim);
+    } else if (type === 'enclosed') {
       span('box', 0, 8, 0, width, 12, 24, recess);
       span('box', 0, 17, 0, width, 7, 31, iron);
       for (let u = -280; u <= 280; u += 16) {
@@ -364,7 +373,9 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
     for (let i = 0; i < 6; i++) {
       const d = i*80+40, here = path.sample(d);
       const u = here.x + side*range(28, 158);
-      const y = here.y - range(149, 336);
+      const court = district && (section === 0 || section === 1);
+      const openBasin = expansion && ['basin','border'].includes(holographicRoute[section]);
+      const y = here.y - range(149, 336) - (court ? 64 : openBasin ? 47 : 0);
       const w = range(53,110);
       mass(pick(['taper','box','shaft']), u, base, y, d, w, 73, pick(stone));
       // Vary the equipment and its offset together within this roof.
@@ -418,6 +429,14 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
   const basin = section > 5 && openness > .65 && !hall;
   const open = section === 1 || section === 3 || section === 4 || (section > 5 && openness>.49);
   for (const side of [-1, 1]) skyline(side);
+
+  const assembly = district && (section === 0 || section === 1) ? district :
+    expansion && holographicRoute[section] ? expansion : null;
+  if (assembly) {
+    assembly({ section, path, mass, box, lit, display, tower, crossing, mast, range, pick });
+    box(0, base-5, length/2, 4200, 10, length, steel);
+    return;
+  }
 
   // The first bend leaves the station, grazes the flank of the transit
   // hall, then opens onto a basin with twin spires on the far shore.

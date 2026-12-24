@@ -14,7 +14,7 @@ body{margin:0;background:#101c24;color:white;font:600 16px Barlow,sans-serif}
 .choice::before{background:center/cover no-repeat var(--poster);transition:transform .65s ease,filter .55s ease}
 .choice::after{background:linear-gradient(180deg,#050a1350,transparent 24%,transparent 49%,#05090eea 100%)}
 .flight{--poster:url(assets/flight-preview.jpg)}
-.city{--poster:url(assets/afterlight-preview.jpg);border-left:1px solid #ffffff40}
+.city{--poster:url(assets/holographic-preview.jpg);border-left:1px solid #ffffff40}
 .caption{
   display:flex;width:100%;align-items:center;justify-content:space-between;gap:14px;
   margin:0 clamp(22px,4vw,70px) clamp(24px,8vh,110px);border-bottom:1px solid #ffffff65;
@@ -45,4 +45,4 @@ body{margin:0;background:#101c24;color:white;font:600 16px Barlow,sans-serif}
   *,*::before,*::after{transition:none!important}
   .choice:is(:hover,:focus-visible)::before,.choice:is(:hover,:focus-visible) .arrow{transform:none}
 }
-.city::before{background-position:68% center}
+.city::before{background-position:86% center}

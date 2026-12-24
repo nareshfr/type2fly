@@ -1,8 +1,16 @@
 'use strict';
 
 // Fixed campaign art and layout. Only the installation transforms recycle.
-function afterlightInstallations(T, weather, onReady) {
+function afterlightInstallations(T, weather, onReady, holographic) {
   const colors = {
+    vesper: [1.19,.265,.65,398],
+    pelagia: [.09,.73,.95,362],
+    veil: [.74,.23,.68,311],
+    halcyon: [.13,.69,.94,386],
+    chorus: [.61,.27,.9,393],
+    nacre: [1.0,.23,.57,405],
+    meridian: [.16,.58,.84,406],
+    lacuna: [.13,.35,.61,254],
     aureline: [1.16, .54, .19, 240],
     verdant: [.32, .71, .81, 207],
     orrery: [.40, .83, .91, 186]
@@ -20,7 +28,7 @@ function afterlightInstallations(T, weather, onReady) {
     tex.magFilter = T.LinearFilter;
 
     function paint(image) {
-      ctx.fillStyle = '#121e25';
+      ctx.fillStyle = (projectionPlates[name] || name==='nacre') ? '#000' : '#121e25';
       ctx.fillRect(0, 0, width, height);
       if (image) ctx.drawImage(image, 0, 0, width, height);
       layout(ctx);
@@ -32,7 +40,7 @@ function afterlightInstallations(T, weather, onReady) {
     if (name) {
       const art = new Image();
       art.onload = () => { paint(art); onReady(); };
-      art.src = afterlightCampaigns[name];
+      art.src = afterlightCampaigns[name] || projectionPlates[name] || holographicCampaigns[name];
     }
     return tex;
   }
@@ -44,6 +52,7 @@ function afterlightInstallations(T, weather, onReady) {
     ctx.fillText(text, x, y);
   }
 
+  const projections = holographic ? afterlightProjections(T, weather, plate) : {};
   const cream = '#fff0d8';
   const amber = '#e4b78a';
   const silver = '#dce9e9';
@@ -75,6 +84,36 @@ function afterlightInstallations(T, weather, onReady) {
   const concourse = plate(null, 1024, 72, ctx => {
     copy(ctx, '◈  M I D N I G H T    /    I N T E R C H A N G E', 30, 47, 'bold 29px system-ui', cream);
     copy(ctx, 'M–02', 880, 47, 'bold 29px monospace', amber);
+  });
+
+  const halcyon = holographic && plate('halcyon',1024,512,ctx=>{
+    const shade = ctx.createLinearGradient(0,0,580,0);
+    shade.addColorStop(0,'#061020ee');
+    shade.addColorStop(1,'#06102000');
+    ctx.fillStyle=shade;
+    ctx.fillRect(0,0,650,512);
+    copy(ctx,'H A L C Y O N',53,92,'600 34px system-ui','#c9eeff');
+    copy(ctx,'Keep the',49,218,'68px Georgia','#f0f9ff');
+    copy(ctx,'weather.',49,289,'italic 71px Georgia','#d6f4ff');
+    copy(ctx,'ATMOSPHERIC ARCHIVE',54,407,'600 19px monospace','#add7e9','3px');
+    ctx.fillRect(53,433,296,1);
+  });
+  const lacuna = holographic && plate(null,1024,384,ctx=>{
+    ctx.fillStyle='#0d182b';
+    ctx.fillRect(0,0,1024,384);
+    ctx.strokeStyle='#6386a9';
+    ctx.lineWidth=3;
+    for (let i=0;i<6;i++) {
+      ctx.beginPath();
+      ctx.moveTo(598+i*36,86);
+      ctx.lineTo(770+i*27,188);
+      ctx.lineTo(598+i*36,290);
+      ctx.stroke();
+    }
+    copy(ctx,'LACUNA',55,145,'600 64px system-ui','#b0d7ed','12px');
+    copy(ctx,'TRANSFER GALLERY',59,215,'32px monospace','#a7b8d3','4px');
+    copy(ctx,'MIDNIGHT   /   M–02',59,292,'24px monospace','#7497bb','3px');
+    ctx.strokeRect(22,22,980,340);
   });
 
   function panel(texture, campaign) {
@@ -116,6 +155,11 @@ function afterlightInstallations(T, weather, onReady) {
     verdant: panel(verdant, true),
     concourse: panel(concourse, false)
   };
+
+  if (holographic) {
+    materials.halcyon = panel(halcyon,true);
+    materials.lacuna = panel(lacuna,false);
+  }
 
   const projection = new T.ShaderMaterial({
     uniforms: weather.uniforms,
@@ -191,7 +235,13 @@ function afterlightInstallations(T, weather, onReady) {
   }
 
   function place(group, name, x, y, d, width, height, yaw) {
-    if (name === 'orrery') {
+    if (projections[name]) {
+      const rig = projections[name];
+      rig.position.set(x,y,-d);
+      rig.rotation.y = yaw;
+      rig.scale.set(width,height,width);
+      group.add(rig);
+    } else if (name === 'orrery') {
       group.hologram.visible = true;
       group.hologram.position.set(x,y,-d);
       group.hologram.scale.setScalar(width);
@@ -206,16 +256,23 @@ function afterlightInstallations(T, weather, onReady) {
       mesh.rotation.y = yaw;
       mesh.visible = true;
     }
-    if (colors[name]) group.displays.push({ x, y, d, name });
+    if (colors[name]) group.displays.push({ x, y, d, name, yaw, width });
   }
 
   function reset(group) {
     group.panel.visible = group.hologram.visible = group.projectionCone.visible = false;
+    for (const { name } of group.displays) {
+      if (projections[name]) group.remove(projections[name]);
+    }
     group.displays.length = 0;
   }
 
   function update(world, camera, seconds, enabled) {
     const { signLocations, signColors, signRadii, signCount } = weather.uniforms;
+    for (const rig of Object.values(projections)) {
+      rig.visible = enabled;
+      if (rig.parent && rig.animate) rig.animate(seconds);
+    }
     let count = 0;
     for (const { data } of world.slots) {
       data.hologram.rotation.set(.07, seconds*.13, -.18);
@@ -225,14 +282,20 @@ function afterlightInstallations(T, weather, onReady) {
       }
       for (const source of data.displays) {
         const z = data.position.z-source.d;
+        // Retire the opening lights after their falloff clears the camera,
+        // before the next Midnight sign needs a slot.
+        const [r,g,b,radius] = colors[source.name];
+        if (projections[source.name] && z-camera.position.z > radius) continue;
         const distance = camera.position.distanceToSquared(
           signLocations.value[count].set(source.x,source.y,z)
         );
         if (distance >= 1160*1160) continue;
-        const [r,g,b,radius] = colors[source.name];
         const strength = (1-T.MathUtils.smoothstep(distance,800*800,1160*1160))*(.93+.07*Math.sin(seconds*.46));
         signColors.value[count].set(r*strength,g*strength,b*strength);
         signRadii.value[count] = radius;
+        weather.uniforms.signAxes.value[count].set(Math.cos(source.yaw),-Math.sin(source.yaw),
+          source.name === 'vesper' || source.name === 'nacre' ? source.width : source.name === 'pelagia' ? -source.width : 0);
+        weather.uniforms.signArt.value[count] = source.name === 'nacre' ? 1 : 0;
         count++;
         if (count === signLocations.value.length) break;
       }

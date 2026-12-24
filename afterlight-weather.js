@@ -29,6 +29,10 @@ const Midnight = (() => {
     const lamps = Array.from({ length: 3 }, () => new T.Vector3());
     const beam = new T.Vector3();
     const uniforms = {
+      district: { value: 0 }, districtHue: { value: 0 },
+      roseMap: { value: null }, tideMap: { value: null }, nacreMap: { value: null },
+      signArt: { value: new Float32Array(3) },
+      signAxes: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
       signCount: { value: 0 },
       signLocations: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
       signColors: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
@@ -47,7 +51,8 @@ const Midnight = (() => {
       uniform highp sampler2DShadow keyMap;
       uniform mat4 keyMatrix;
       uniform vec3 pools[3], viewport, beam, apron, strengths;
-      uniform float clock, origin, beamPower;
+      uniform float clock, origin, beamPower, district, districtHue;
+      uniform vec3 signAxes[3];
       uniform int signCount;
       uniform vec3 signLocations[3], signColors[3];
       uniform float signRadii[3];
@@ -62,7 +67,10 @@ const Midnight = (() => {
           vec3 direction=normalize(delta+vec3(.001));
           float face=.12+.88*max(0.,dot(n,direction));
           float spec=pow(max(0.,dot(reflected,direction)),10.)*wet;
-          result+=signColors[i]*signFalloff(delta,signRadii[i])*(.31*face+.33*spec);
+          // Large emitters subtend much of the facade, including below the deck.
+          delta.y*=1.-.37*district;
+          result+=signColors[i]*signFalloff(delta,signRadii[i])*
+            ((.31+.19*district)*face+(.33+.46*district)*spec);
         }
         return result;
       }
@@ -96,6 +104,10 @@ const Midnight = (() => {
         float overcast=cloud(p);
         float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
         vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
+        vec3 lilac=mix(vec3(.238,.252,.432),vec3(.035,.08,.192),altitude);
+        lilac+=vec3(.22,.11,.18)*glow+vec3(.17,.15,.23)*(overcast-.5);
+        lilac+=districtHue*vec3(.062,-.017,-.013);
+        sky=mix(sky,lilac,district);
         return (sky+glow*vec3(.117,.173,.19))*(.913+.163*overcast);
       }
       // Closest approach between the sightline and the moving light cone.
@@ -121,16 +133,18 @@ const Midnight = (() => {
           float closest=clamp(dot(delta,ray),0.,depth);
           vec3 offset=delta-closest*ray;
           float r=signRadii[i]*.62;
+          offset.y*=1.-.32*district;
           float path=signFalloff(offset,r)*smoothstep(3.,r,closest);
           float fogDensity=.55+.45*cloud(stable(cameraPosition)+closest*ray);
-          result+=signColors[i]*path*fogDensity*.24;
+          float veil=exp(-4.7*dot(offset,offset)/(r*r))*smoothstep(0.,80.,closest);
+          result+=signColors[i]*(path*.24+district*.136*veil)*fogDensity;
         }
         return result;
       }
       vec3 graded(vec3 color, vec2 uv) {
         vec2 p=uv-.5;
         float grainValue=texture2D(grain,gl_FragCoord.xy/256.).a-.5;
-        color*=1.-.32*dot(p,p);
+        color*=1.-(.32+.43*district)*dot(p,p);
         // Gentle shoulder retains amber highlights instead of clipping them.
         vec3 bright=max(color-.68,0.);
         return min(color,.68)+bright/(1.+bright*2.6)+grainValue*.012;
@@ -147,6 +161,13 @@ const Midnight = (() => {
         vec3 sky=skyColor(ray);
         vec3 mist=mix(vec3(.14,.198,.223),sky,.49+.44*ceiling-.29*well);
         mist+=vec3(.049,.053,.049)*bank;
+        vec3 vapor=mix(vec3(.084,.13,.235),sky,.54+.42*ceiling-.22*well);
+        vapor+=vec3(.104,.082,.128)*bank;
+        // Broken pool of low fog in the open projection court.
+        float pool=exp(-abs(endPoint.y+14.+87.*(clouds-.5))*.013);
+        vapor+=vec3(.115,.143,.159)*pool;
+        mist=mix(mist,vapor,district);
+        optical*=1.+district*(.035+.28*bank+.46*pool);
         color=mix(color,mist,1.-exp(-optical));
         return mix(color,sky,smoothstep(${AfterlightWorld.horizon-650}.,${AfterlightWorld.horizon}.,d));
       }`;
@@ -248,9 +269,9 @@ const Midnight = (() => {
           light+=vec3(.76,.87,.92)*beamPower*(1.-smoothstep(1.,4.+t*.12,length(p-dir*t)));
         }
         for(int i=0;i<signCount;i++) {
-          light+=2.25*signColors[i]*signFalloff(signLocations[i]-pos,signRadii[i]);
+          light+=(2.25+.7*district)*signColors[i]*signFalloff(signLocations[i]-pos,signRadii[i]);
         }
-        radiance=light*fade*strengths.x*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
+        radiance=light*fade*strengths.x*(1.-.42*district)*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
       }`, `
       varying vec2 coord;
       varying vec3 radiance;

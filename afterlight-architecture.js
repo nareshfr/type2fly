@@ -100,6 +100,30 @@ function afterlightMaterials(T, weather) {
       a += dot(a,a.yzx + 33.33);
       return fract((a.x + a.y)*a.z);
     }
+    uniform sampler2D roseMap, tideMap, nacreMap;
+    uniform float signArt[3];
+    // Intersect reflected sightlines with the luminous surface of each rig.
+    // The wet slab breaks up the image more along the direction of travel.
+    vec3 reflectedArt(vec3 ray, vec2 ripple) {
+      vec3 color=vec3(0.);
+      for(int i=0;i<signCount;i++){
+        vec3 axis=signAxes[i];
+        if(axis.z==0.) continue;
+        vec3 right=vec3(axis.x,0.,axis.y);
+        vec3 normal=vec3(-axis.y,0.,axis.x);
+        vec3 delta=world-signLocations[i];
+        float t=dot(delta,normal)/max(.001,-dot(ray,normal));
+        if(t<0. || t>740.) continue;
+        vec3 hit=delta+ray*t;
+        bool nacre=signArt[i]==1.;
+        float imageWidth=abs(axis.z);
+        vec2 uv=vec2(dot(hit,right),hit.y/1.5)/imageWidth+.5+ripple*vec2(.03,.126);
+        if(any(greaterThan(abs(uv-.5),vec2(.5)))) continue;
+        if(nacre) color+=textureLod(nacreMap,uv,3.).rgb*.72;
+        else color+=axis.z>0. ? textureLod(roseMap,uv,3.).rgb : textureLod(tideMap,uv,3.).rgb;
+      }
+      return color;
+    }
     vec3 facade(vec3 eye) {
       vec3 n = normalize(surface);
       bool roof = axis.y > .68;
@@ -230,6 +254,15 @@ function afterlightMaterials(T, weather) {
         emission+=vec3(.33,.46,.54)*beamPower*exp(-2.*x*x-t*.004)*max(0.,dot(n,-dir));
       }
       vec3 spill=signLight(world,n,reflection,wet);
+      if(district>0.) {
+        pigment*=mix(vec3(1.),vec3(.51,.59,.92),district);
+        emission=mix(emission,emission.bgr*.74+emission*.17,district*.63);
+        spill*=1.+district*(stain*.73+water.y*.29+wear*.56);
+        if(n.y>.97 && world.y<cameraPosition.y && signCount>0) {
+          vec3 mirror=reflectedArt(reflect(-eye,n),water);
+          spill+=mirror*district*(.38+.57*wet)*(.84+grit*.48+water.y*.38);
+        }
+      }
       return pigment*(.57+.43*smoothstep(-234.,115.,world.y))+emission+spill*(.71+albedo);
     }`;
   function material(emissive) {

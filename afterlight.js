@@ -9,6 +9,7 @@
     const value = Number(params.get(name));
     return params.get(name) && Number.isFinite(value) ? T.MathUtils.clamp(value, min, max) : fallback;
   }
+  const holographic = params.get('district') !== 'midnight';
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
   const speed = setting('speed', 24, 1, 120);
   let renderer;
@@ -32,7 +33,7 @@
   const { concrete, lights } = afterlightMaterials(T, weather);
 
   const displaysEnabled = params.get('displays') !== '0';
-  const installations = afterlightInstallations(T, weather, draw);
+  const installations = afterlightInstallations(T, weather, draw, holographic);
 
   function allocate() {
     const group = new T.Group();
@@ -76,7 +77,9 @@
       }
       mesh.count++;
     }, (x, y, d) => group.lamps.push({ x, y, d }), section, effect,
-      (name, ...placement) => installations.place(group, name, ...placement));
+      (name, ...placement) => installations.place(group, name, ...placement),
+      holographic ? buildHolographicDistrict : null,
+      holographic ? buildHolographicExpansion : null);
     for (const mesh of batches) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -110,6 +113,11 @@
     camera.position.set(here.x, here.y, -world.offset);
     camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
     visibleSections();
+    if (holographic) {
+      const climate = holographicClimate(world.distance);
+      weather.uniforms.district.value = climate.strength;
+      weather.uniforms.districtHue.value = climate.hue;
+    }
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
     renderer.render(scene, camera);
@@ -151,7 +159,7 @@
       },
       stats() {
         const { memory, render, programs } = renderer.info;
-        return { seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
+        return { district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
           builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls, triangles: render.triangles };
       }
     };

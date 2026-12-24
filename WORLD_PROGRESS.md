@@ -2,7 +2,7 @@
 
 **Objective** — An independent, endlessly traversable environmental experience alongside the existing aviation game. The primary brief is [futuristic world version.md](futuristic%20world%20version.md). See [WORLD_DESIGN.md](WORLD_DESIGN.md) for the reference inventory and technical plan.
 
-**Current phase** — Phase 5 — Advertisements and environmental storytelling. Implemented and visually checked. Awaiting review before the visual fidelity pass.
+**Current phase** — The user approved Phase 6.5 and its expansion of the Holographic District. The user retained the pink-blue atmosphere, holographic aesthetic and cinematic lighting as the visual benchmark. Afterlight opens in Holographic and blends into Midnight. The original brief remains the design reference.
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
@@ -13,8 +13,9 @@
 | 3.5 | Architectural and Visual Refinement | [Rendered comparisons](docs/validation/phase-3.5-review.html) and traversal checks recorded. User approved |
 | 4 | Atmosphere, materials, light and weather | [Rendered comparisons](docs/validation/phase-4-review.html) and traversal checks recorded. Provisionally approved |
 | 5 | Fictional advertisements and autonomous infrastructure | [Rendered comparisons](docs/validation/phase-5-review.html) and traversal checks recorded. Approval pending |
-| After Phase 5 | Dedicated visual fidelity pass | Planned after Phase 5 review |
-| 6 | Holographic District and first transition | Planned |
+| Visual slice | Holographic District opening | [Review and light comparison](docs/validation/holographic-review.html). User approved the visual direction |
+| After Phase 5 | Broader visual fidelity work | Paused pending direction |
+| 6.5 | Holographic District expansion and environmental variation | [Live captures and timings](docs/validation/phase-6.5-review.html). User approved |
 | 7 | Amber Expanse and urban-to-dust transition | Planned |
 | 8A / 8B / 8C / 8D | White Silence / Flood Barrier / Industrial Wasteland / Outer Fields | Four separate planned subphases |
 | 9 | Continuous regional integration and pacing | Planned |
@@ -107,8 +108,34 @@
 
 **Visual and performance limits** — Illumination approximates light spill and does not resolve light occlusion around every bracket. The reusable surface variation is shader-based and the city still shows modular roofs and fluted forms. The reference has denser distant detail, softer haze around the signs and more complex material breakup. At 960 × 540, a high-preset SwiftShader playback run with captures recorded a 216.7 ms median and 433.3 ms p95 over 220 intervals. Hardware frame rate remains unmeasured.
 
+## Holographic District visual vertical slice
+
+**User decision** — Phase 5 felt uniformly dark and industrial. Pause the roadmap. Establish a deserted, dreamlike blue city with lavender haze, monumental cyan and pink projections and strong local reflections. Keep Midnight as a secondary environment. This is one authored opening, with no new gameplay, vehicle or additional regions.
+
+- [x] Read the brief and tracker, inspected all 17 supplied references and selected four benchmarks before implementation. Under `visuals ref/`, `mock/Midnight Holographic Air Taxi-1.png` sets the colour balance and empty central span. The December 24 screenshot sets the shaft and haze treatment. Stills ending 29135 and 29136 guide depth, urban density and reflected light.
+- [x] Added `afterlight-district.js` for a wet concourse, stepped projector wells, a high gallery, two banks of fins, lower crossings and staggered spires. The first two 480 m sections share the existing skyline, geometry batches and spline clearance envelope. The light and haze blend out between 575 and 1,160 m on the way to the existing Midnight interchange. The full Midnight opening remains available via `?district=midnight`. The spline, camera, section pool, Flight and original brief were unchanged.
+- [x] Added `afterlight-projections.js` and offline `assets/afterlight-projections.js` for Vesper, Pelagia and three translucent animated folds. [Art and prompts](docs/validation/holographic-art.md). Projector rays and segmented lenses sit beneath bowed translucent sheets. Up to three sources illuminate rain, nearby surfaces and local mist. Reflected rays sample the two campaign textures on wet horizontal surfaces.
+- [x] Updated `afterlight.html`, `afterlight.js`, `afterlight-city.js`, `afterlight-installations.js`, `afterlight-weather.js` and `afterlight-architecture.js`. The selector uses an actual frame in `assets/holographic-preview.jpg` via `experiences.css`. Updated README, `tests/test-afterlight.cjs` and `docs/validation/holographic-*`.
+- [x] [Rendered comparisons](docs/validation/holographic-review.html) pair Chrome captures with all four benchmarks. Seed 658 at 0, 48, 130, 256, 405 and 680 m, with weather times 0, 2, 6, 11, 18 and 30 s respectively. The on/off slider holds distance and time at zero. Also checked the opening six seconds later, all three quality presets, portrait, Midnight alone and automatic movement across 480 m.
+- [x] Syntax and all four Node suites passed. Checked both opening sections across 200 additional seeds and a separate 2,400-seed sample, including 30 m clearance and capacity. The existing six-hour route simulation passed 1,062 joins. Chrome returned pixel-identical results at the opening after seeking to 480 km and back. [Twenty sampled joins](docs/validation/holographic-joins.csv) at 288 × 162, ±1 mm, 7.5 s gave a worst mean max-channel delta of 0.09994/255. Checkpoints 10, 15 and 20 held 10 sections, 20 geometries, 9 renderer textures, 12 programs and 306 GL buffers. This short run cannot establish long-term GPU memory use.
+- [x] Verified the comparison slider, all reference loads, keyboard and touch entry, reduced motion, Pause and Resume, Home and browser history, and Flight typing startup.
+- [x] User approved the new visual direction and requested Phase 6.5.
+
+**Assessment** — The approach now has opposing colour sources, a clear crossing and reflected images in the wet deck. The mock has softer falloff, more continuous reflections and subtler signage. The distant city still has fewer small lights and less rooftop variety than 29135. Side views expose the limited depth of the projected art. Light spill has no per-source shadow maps, reflections omit other geometry and portrait crops both campaigns. The composition is tuned for seed 658 in landscape. Chrome SwiftShader at 960 × 540 high with captures measured 383.3 ms median and 516.7 ms p95 over 80 warm intervals near the opening. Playback was slow in software. Hardware frame rate is unknown.
+
+## Phase 6.5 — Holographic District expansion and environmental variation
+
+- [x] Re-read the brief and tracker. Reviewed the approved opening and the Holographic Air Taxi mock, December projection study, stills 29135 and 29136, and Midnight views in `visuals ref/`. The benchmarks informed the empty crossings, staggered silhouettes, muted mid-distance fog and localized illumination.
+- [x] Added `afterlight-expansion.js`. Fourteen additional 480 m slabs extend the opening across commercial courts, quiet basins, underpasses, terrace banks and a border viaduct. A fixed sequence sets the pace. The section seed varies placement, proportions, roof profiles, service details and the side of quieter beats. The atmosphere shifts across cyan, violet, rose and deep blue before blending into Midnight by 9,020 m. Direct Midnight entry remains available.
+- [x] Added Halcyon's weather archive, Chorus's light ribbons, Nacre's shell projection, Meridian's rotating rings and Lacuna's transfer sign. Reflected Nacre colour shares the wet-surface shader. Original [campaign art and prompts](docs/validation/holographic-art.md) live with the offline bundle in `assets/afterlight-expansion-art.js`.
+- [x] Integrated the new compositions and climate in `afterlight-city.js`, `afterlight.js`, `afterlight-weather.js` and `afterlight.html`. Extended display and surface rendering in `afterlight-installations.js`, `afterlight-projections.js` and `afterlight-architecture.js`. The spline, pool, camera controls, original design brief and Flight files retain their existing implementation.
+- [x] All four Node suites and JavaScript syntax checks passed. `tests/test-afterlight.cjs` now checks the landmark sequence, conservative geometry and projection bounds across 200 seeds, replay after a 480 km seek and distance-based atmosphere continuity.
+- [x] Completed one uninterrupted default-speed run in Chrome with ANGLE Metal on Apple M5 at 1280 × 720, high quality and seed 658. The camera passed 7.21 km after five minutes and reached 9.61 km in 6 minutes 49 seconds. Ten [live captures](docs/validation/phase-6.5-review.html) show the approved opening, successive landmarks, quiet basins and the Midnight handoff. [Timing and resource samples](docs/validation/phase-6.5-traversal.csv) cover 24,024 animation-frame intervals across the first 400 seconds. All 20 windows had a 16.7 ms median and 16.7–16.8 ms p95. There were ten section slots throughout. After warm-up, the final eight windows held 298 WebGL buffers. The last eight seconds continued into Midnight.
+- [x] A separate Chrome check sampled both sides of 24 joins with fixed weather time at 400 × 225. The worst mean per-pixel max-channel change was 0.127 out of 255 at join 16. Revisiting Nacre after a 480 km seek returned pixel-identical output. Also checked direct Midnight entry, the low portrait preset, medium with displays disabled and all ten gallery images.
+- [x] User approved Phase 6.5.
+
+**Assessment** — The landing deck still sets the reference for reflected colour. Halcyon and Lacuna sit below the brightness of the main holograms. The basins, Chorus reveal and Nacre approach have visibly different rhythms. Some tower profiles recur across basins, and portrait framing can clip installations on the edges. The major landmarks follow a fixed order across seeds. Timing was measured on one GPU and configuration.
+
 ## Next gate
 
-Preview via [Afterlight](afterlight.html). Open the [Phase 5 comparison page](docs/validation/phase-5-review.html) for review. With `?debug`, pause and run `afterlight.seek(390, 8.5)`, `afterlight.seek(1580, 0)` or `afterlight.seek(2750, 8.5)`. Add `&displays=0` to compare the scene without screen and hologram light.
-
-After the user reviews Phase 5, the next planned step is the dedicated visual fidelity pass, followed by additional regions only when authorised.
+Open [Afterlight](afterlight.html) or the [Phase 6.5 review gallery](docs/validation/phase-6.5-review.html). The user approved the expanded district and authorized Phase 7.

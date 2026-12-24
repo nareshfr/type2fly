@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afterlight · Holographic District review</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0 auto;padding:clamp(18px,4vw,72px);max-width:1620px;font:16px/1.6 system-ui,sans-serif;color:#e7e8fc;background:#0b0d19}
+  header,section,footer{padding:2em 0;border-bottom:1px solid #303345}
+  header{padding-top:0}
+  h1,h2{font-weight:500;letter-spacing:-.04em;line-height:1.1;margin:.28em 0}
+  h1{font-size:clamp(2.4rem,5vw,5.2rem)}
+  h2{font-size:clamp(1.65rem,3vw,2.7rem)}
+  p{color:#bbbed4;max-width:78ch}
+  a{color:#ace1f4;text-underline-offset:.3em}
+  small,figcaption{font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;color:#efb0d1}
+  nav{display:flex;gap:1.3em;flex-wrap:wrap;margin-top:1.3em}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+  figure{margin:1em 0 .4em}
+  img{display:block;width:100%;margin:.55rem 0}
+  .pair img{aspect-ratio:16/9;object-fit:contain;background:#060710}
+  #light{position:relative}
+  #light img{margin:0}
+  #lit{position:absolute;inset:0;clip-path:inset(0 32% 0 0)}
+  #divider{position:absolute;top:0;bottom:0;left:68%;width:1px;background:#fffb}
+  label{display:flex;gap:1rem;align-items:center;margin:1em 0}
+  input{flex:auto;accent-color:#efaad6;cursor:ew-resize;min-width:0}
+  @media(max-width:760px){.pair{display:block}label{font-size:.8rem}}
+</style>
+<header>
+  <small>Afterlight &nbsp; / &nbsp; Visual study &nbsp; 01</small>
+  <h1>Holographic District</h1>
+  <p>Two commercial projections play to an empty concourse. The camera passes between them into a quieter band of lavender mist. All traversal frames here are local WebGL captures from seed 658. Select a frame or reference to inspect it at full size.</p>
+  <nav><a href="../../afterlight.html">Enter Afterlight</a><a href="#comparison">Compare lighting</a><a href="../../afterlight.html?district=midnight">Visit Midnight</a></nav>
+</header>
+<main>
+<section>
+  <small>01 &nbsp; / &nbsp; Composition</small>
+  <h2>The arrival deck</h2>
+  <div class="pair">
+    <figure><figcaption>Opening · 0 m</figcaption><a href="holographic-opening.jpg"><img src="holographic-opening.jpg" alt="Cyan jellyfish and rose portrait beyond a rain-soaked concourse"></a></figure>
+    <figure><figcaption>Reference · Holographic Air Taxi</figcaption><a href="../../visuals%20ref/mock/Midnight%20Holographic%20Air%20Taxi-1.png"><img src="../../visuals%20ref/mock/Midnight%20Holographic%20Air%20Taxi-1.png" alt="Cyan and pink installations on either side of an empty bridge"></a></figure>
+  </div>
+  <p>The blue and rose banks leave the crossing open. The portrait and jellyfish dominate more of the frame than the abstract planes in the mock. The mock has softer rain, more continuous wall reflections and a deeper second span.</p>
+</section>
+<section id="comparison">
+  <small>02 &nbsp; / &nbsp; Same camera and weather</small>
+  <h2>Where the light falls</h2>
+  <p>Drag the divider across the deck, rain and the piers behind each projection. Both captures use the same district atmosphere at zero seconds. Disabling the displays also turns off their spill and reflections.</p>
+  <div id="light">
+    <img src="holographic-off.jpg" alt="Dark wet concourse with the projectors turned off">
+    <img id="lit" src="holographic-opening.jpg" alt="Same view lit by both campaigns">
+    <span id="divider"></span>
+  </div>
+  <label>Displays on<input type="range" min="0" max="100" value="68" aria-label="Percentage showing projections">Displays off</label>
+  <nav><a href="holographic-shift.jpg">Six seconds later at the same position</a><a href="holographic-portrait.jpg">Portrait crop</a></nav>
+</section>
+<section>
+  <small>03 &nbsp; / &nbsp; Light in mist</small>
+  <h2>Pelagia and Vesper</h2>
+  <div class="pair">
+    <figure><figcaption>Projector terraces · 48 m</figcaption><a href="holographic-terraces.jpg"><img src="holographic-terraces.jpg" alt="Two raised projector drums in the canyon"></a></figure>
+    <figure><figcaption>Reference · December projection study</figcaption><a href="../../visuals%20ref/Screenshot%202026-12-24%20at%2011.32.36%E2%80%AFAM.png"><img src="../../visuals%20ref/Screenshot%202026-12-24%20at%2011.32.36%E2%80%AFAM.png" alt="Cyan and pink projector beams seen from below"></a></figure>
+  </div>
+  <p>The fans of light rise from two slotted lenses. Their colour spreads into the haze and catches the edges of the galleries. The reference gives its beams more space in deep shadow. The images here are translucent curved sheets that have limited volume from the side.</p>
+</section>
+<section>
+  <small>04 &nbsp; / &nbsp; Materials and scale</small>
+  <h2>Leaving the deck</h2>
+  <div class="pair">
+    <figure><figcaption>Vesper · 130 m</figcaption><a href="holographic-vesper.jpg"><img src="holographic-vesper.jpg" alt="Rose advertising above the wet terrace and a deep vertical shaft"></a></figure>
+    <figure><figcaption>Reference · Still 29136</figcaption><a href="../../visuals%20ref/blade-runner-2049-2017-326-29136.jpg"><img src="../../visuals%20ref/blade-runner-2049-2017-326-29136.jpg" alt="Broad reflected light bands across wet surfaces"></a></figure>
+  </div>
+  <p>The opening deck picks up distorted images of both campaigns. The smaller platforms carry more diffuse colour as the camera rises past them. The reference has more convincing reflected detail overhead and below.</p>
+</section>
+<section>
+  <small>05 &nbsp; / &nbsp; Depth</small>
+  <h2>The last veil</h2>
+  <div class="pair">
+    <figure><figcaption>Upper gallery · 405 m</figcaption><a href="holographic-veil.jpg"><img src="holographic-veil.jpg" alt="Violet planes behind the gallery, beyond a staggered line of stepped towers"></a></figure>
+    <figure><figcaption>Reference · Still 29135</figcaption><a href="../../visuals%20ref/blade-runner-2049-2017-326-29135.jpg"><img src="../../visuals%20ref/blade-runner-2049-2017-326-29135.jpg" alt="A densely layered city receding through speckled lights"></a></figure>
+  </div>
+  <p>The crossing frames a quieter stretch of stepped towers, skybridges and violet light. The far city still lacks the fine scatter of lights and irregular rooftop silhouettes of the reference.</p>
+  <div class="pair">
+    <figure><figcaption>Passing Vesper · 256 m</figcaption><a href="holographic-bridge.jpg"><img src="holographic-bridge.jpg" alt="A gallery and small lights passing above the lower city"></a></figure>
+    <figure><figcaption>Midnight interchange · 680 m</figcaption><a href="holographic-interchange.jpg"><img src="holographic-interchange.jpg" alt="The pink light receding beyond a deserted transit hall"></a></figure>
+  </div>
+</section>
+</main>
+<footer>Chrome WebGL 2 · 1440 × 810 · High quality · Seed 658</footer>
+<script>
+  const slider=document.querySelector('input');
+  slider.addEventListener('input',()=>{
+    document.querySelector('#lit').style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)';
+    document.querySelector('#divider').style.left=slider.value+'%';
+  });
+</script>
+</html>

@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = ['afterlight-world', 'afterlight-city'].map(name =>
+const source = ['afterlight-world', 'afterlight-city', 'afterlight-district', 'afterlight-expansion'].map(name =>
   fs.readFileSync(__dirname + '/../' + name + '.js', 'utf8')).join('\n');
-const [World, build, capacity] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity]');
+const [World, build, capacity, district, expansion, climate, route] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute]');
 // Exercise the real shared meshes. The clearance proof below relies on
 // every vertex, including overhangs and sloping faces, fitting a unit box.
 const shapes = vm.runInNewContext(
@@ -27,7 +27,7 @@ const close = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) < tolerance,
 const cos = a => Math.abs(Math.cos(a)), sin = a => Math.abs(Math.sin(a));
 const maxima = Object.fromEntries(Object.keys(capacity).map(k => [k, 0]));
 let checked = 0;
-function inspect(group, path, random, id) {
+function inspect(group, path, random, id, opening = null, extended = null) {
   const blocks = [], lamps = [], effects = [], displays = [];
   const counts = Object.fromEntries(Object.keys(capacity).map(k => [k, 0]));
   build(path, random, (kind, x, y, d, width, height, length, color, yaw = 0, tilt = 0) => {
@@ -54,6 +54,32 @@ function inspect(group, path, random, id) {
     assert.ok(type === 'beam' || (type === 'steam' && size > 0));
     effects.push([type, x, y, d, size]);
   }, (name, x, y, d, w, h, yaw) => {
+    if (opening && (id===0 || id===1)) {
+      // Enclose the curved sheets, projection fan, logo and animated drift.
+      const half = name==='veil' ? .64 : .54;
+      const relief = name==='veil' ? .29 : .16;
+      // The horizontal lens is a separate .72 w square with the same yaw.
+      const lens = name==='veil' ? 0 : .36*(sin(yaw)+cos(yaw));
+      const radius = w*Math.max(lens, half*sin(yaw)+relief*cos(yaw));
+      const across = w*Math.max(lens,half*cos(yaw)+relief*sin(yaw));
+      assert.ok(d-radius>=0 && d+radius<=L, name+' section bounds');
+      const { left,right } = path.envelope(d-radius,d+radius);
+      assert.ok(x+across<left-30 || x-across>right+30, name+' clearance');
+      displays.push([name,x,y,d,w,h,yaw]);
+      return;
+    }
+    if (extended && route[id]) {
+      // Enclose the animated ribbon vertices as well as the anchored lenses
+      // and curved image. Meridian's outer torus has radius .444 before scale.
+      const plane = name==='halcyon' || name==='lacuna';
+      const radius = plane ? .002 : w*.57;
+      const across = plane ? w/2 : w*.58;
+      assert.ok(d-radius>=0 && d+radius<=L, name+' section bounds');
+      const { left,right } = path.envelope(d-radius,d+radius);
+      assert.ok(x+across<left-30 || x-across>right+30, name+' clearance');
+      displays.push([name,x,y,d,w,h,yaw]);
+      return;
+    }
     assert.ok(['aureline', 'verdant', 'concourse', 'orrery'].includes(name));
     const radius = name === 'orrery' ? w/2 : w/2*sin(yaw);
     assert.ok(d-radius>=0 && d+radius<=L);
@@ -61,10 +87,12 @@ function inspect(group, path, random, id) {
     const w2 = w/2*cos(yaw);
     assert.ok(x+w2<left-30 || x-w2>right+30 || y+h/2<low-30 || y-h/2>high+30);
     displays.push([name, x, y, d, w, h, yaw]);
-  });
-  assert.ok(displays.length <= 1);
+  }, opening, extended);
+  if (opening && (id===0 || id===1)) {
+    assert.deepEqual(displays.map(d => d[0]), id===0 ? ['vesper','pelagia'] : ['veil']);
+  } else assert.ok(displays.length <= 1);
   const authored = { 1: 'aureline', 2: 'concourse', 4: 'verdant', 6: 'orrery' };
-  if (authored[id]) assert.equal(displays[0]?.[0], authored[id]);
+  if (authored[id] && !(opening && id===1) && !(extended && route[id])) assert.equal(displays[0]?.[0], authored[id]);
   assert.equal(effects.filter(e => e[0] === 'steam').length, counts.stack);
   assert.ok(effects.filter(e => e[0] === 'beam').length <= 1);
   if (id === 2) assert.ok(effects.some(e => e[0] === 'beam'), 'transit hall searchlight');
@@ -74,7 +102,7 @@ function inspect(group, path, random, id) {
   }
   assert.ok(lamps.length <= 3);
   assert.equal(lamps.length, 3 * counts.ring, 'each station has a complete lighting rig');
-  if (id === 0) assert.equal(counts.ring, 1, 'missing opening station');
+  if (!opening && id === 0) assert.equal(counts.ring, 1, 'missing opening station');
   group.blocks = blocks;
   group.lamps = lamps;
   group.effects = effects;
@@ -84,6 +112,46 @@ function inspect(group, path, random, id) {
 function snapshot(world) {
   return JSON.stringify(world.slots.map(({ id, data }) => [id, data]));
 }
+function opening(...args) { inspect(...args,district); }
+const slice = World.create(658,allocate,opening);
+const entry = snapshot(slice);
+slice.seek(480000);
+slice.seek(0);
+assert.equal(snapshot(slice),entry);
+for(let i=0;i<200;i++) {
+  const seed=(i*334711)>>>0;
+  World.create(seed,allocate,(group,curve,random,index)=>{
+    if(index===0 || index===1) opening(group,curve,random,index);
+  });
+}
+console.log('Holographic opening and replay passed');
+
+const expanded = (...args) => inspect(...args,district,expansion);
+const landmarks = ['halcyon','chorus','nacre','meridian','lacuna'];
+for(let i=0;i<200;i++) {
+  const seed=(i*334711)>>>0;
+  const installations = [];
+  const districtWorld = World.create(seed,allocate,(group,path,random,id)=>{
+    expanded(group,path,random,id);
+    if(route[id]) installations.push(...group.displays.map(display=>display[0]));
+  });
+  districtWorld.seek(10*L);
+  districtWorld.seek(20*L);
+  assert.deepEqual(installations,landmarks);
+}
+const expandedWorld = World.create(658,allocate,expanded);
+expandedWorld.seek(13*L);
+const landmarkState = snapshot(expandedWorld);
+expandedWorld.seek(480000);
+expandedWorld.seek(13*L);
+assert.equal(snapshot(expandedWorld),landmarkState);
+assert.deepEqual(climate(0),{ strength:1, hue:0 });
+assert.deepEqual(climate(9020),{ strength:0, hue:0 });
+for(let d=1;d<=9020;d++){
+  assert.ok(Math.abs(climate(d).strength-climate(d-1).strength)<.002);
+  assert.ok(Math.abs(climate(d).hue-climate(d-1).hue)<.003);
+}
+console.log('Phase 6.5 landmark clearance, replay and climate passed across 200 seeds');
 const world = World.create(658, allocate, inspect);
 const original = snapshot(world);
 const pool = world.slots.map(slot => slot.data);
