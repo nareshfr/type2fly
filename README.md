@@ -8,7 +8,7 @@ Choose **Flight** for the typing game. Start typing the highlighted passage to f
 
 After the flight, close the report to see the final frame, or select Replay to watch and scrub through the ending.
 
-Choose **Afterlight** for an independent 3D environment preview. The camera starts in the Holographic District, passes between Pelagia and Vesper, then crosses about 9 km of commercial courts, quiet basins and service passages before reaching the seeded Midnight District. Midnight opens into the Amber Expanse, where rain fades into blowing dust. Open [the Amber approach](afterlight.html?district=amber) to start near the transition, or [Midnight](afterlight.html?district=midnight) for its original route from the station. Use Pause to hold a view and Resume to continue. Reduced-motion preferences start the preview paused.
+Choose **Afterlight** for the futuristic typing run. Select **Start run** and type the displayed transmission. Correct keys build speed, lift and stability. Press Backspace after an error and continue at the highlighted character. Escape pauses or resumes. A depleted drive ends the run and shows your results. Select **Ambient preview** before starting, or open `afterlight.html` directly, for the vehicle-free traversal.
 
 ## Development
 

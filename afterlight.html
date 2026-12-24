@@ -19,6 +19,8 @@
 <script src="assets/afterlight-expansion-art.js" defer></script>
 <script src="afterlight-projections.js" defer></script>
 <script src="afterlight-installations.js" defer></script>
+<script src="afterlight-vehicle.js" defer></script>
+<script src="afterlight-play.js" defer></script>
 <script src="afterlight.js" defer></script>
 </head>
 <body class="preview" data-afterlight-page>
@@ -30,5 +32,18 @@
   <a href="index.html"><span aria-hidden="true">←</span> Home</a>
   <button id="preview-pause" type="button" hidden>Pause</button>
 </nav>
+<section class="pilot-panel" id="pilot-panel" hidden aria-labelledby="pilot-title">
+  <h1 id="pilot-title">Afterlight</h1>
+  <p id="pilot-instructions">Type the transmissions to power the drive. Backspace clears a mistake. Escape pauses.</p>
+  <button id="pilot-action" type="button">Start run</button>
+  <button id="pilot-restart" type="button">Restart</button>
+  <a href="afterlight.html">Ambient preview</a>
+</section>
+<section class="pilot-hud" id="pilot-hud" hidden aria-label="Drive instruments">
+  <label id="pilot-source" for="pilot-entry"></label>
+  <input id="pilot-entry" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  <div id="pilot-passage" aria-hidden="true"></div>
+  <output id="pilot-readout"></output>
+</section>
 </body>
 </html>

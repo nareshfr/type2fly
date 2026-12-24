@@ -171,6 +171,10 @@ function afterlightMaterials(T, weather) {
       vec2 joint = 1.-smoothstep(vec2(.018),vec2(.06)+pixel*.52,dist);
       float wear = grit*(.52-.31*metal) + stain*(.34+.29*metal) + mottling*.41 + .105*(hash(floor(grid))-.5)*detail;
       pigment *= 1. + wear*(1.-.45*metal) - max(joint.x,joint.y)*.32*detail;
+      // Local contact darkening at structural joints and under overhangs.
+      float edgeSeal=max(joint.x,joint.y)*detail;
+      float underside=max(0.,-n.y);
+      pigment*=1.-chaseView*(.17*edgeSeal+.19*underside+.13*(1.-foot));
       vec3 emission = vec3(0.);
       if (!roof && width>16. && extent.y>25.) {
         float pitch = 9.6 + 3.2*mod(floor(key),3.);

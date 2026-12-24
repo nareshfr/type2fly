@@ -9,7 +9,8 @@
     const value = Number(params.get(name));
     return params.get(name) && Number.isFinite(value) ? T.MathUtils.clamp(value, min, max) : fallback;
   }
-  const entry = params.get('district');
+  const playing = params.get('mode') === 'play';
+  const entry = playing ? null : params.get('district');
   const amberEnabled = entry !== 'midnight';
   const holographic = entry !== 'midnight' && entry !== 'amber';
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
@@ -29,6 +30,7 @@
   const viewport = new T.Vector3();
   const quality = Object.hasOwn(Midnight.presets, params.get('quality')) ? params.get('quality') : 'high';
   const weather = Midnight.create(T, renderer, scene, viewport, quality, seed);
+  weather.uniforms.chaseView.value=playing?1:0;
   weather.uniforms.strengths.value.set(
     setting('rain', 1, 0, 2), setting('mist', 1, .5, 1.5), setting('glow', 1, 0, 1.5)
   );
@@ -93,7 +95,15 @@
   if (entry === 'amber') world.seek(AmberExpanse.preview);
   let elapsed = 0;
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = preference.matches;
+  let paused = playing || preference.matches;
+  const pilot = playing ? createAfterlightPlay(createAfterlightVehicle(T,weather),()=>{
+    elapsed=0;
+    cameraLift=0;
+    bank=0;
+    world.seek(0);
+  }, hold=>{paused=hold;pause.hidden=hold;updatePlayback();},draw) : null;
+  if(pilot)scene.add(pilot.craft);
+  let cameraLift=0, bank=0, baseFov=46;
   let frame = 0;
   let previous;
   // The shared ground and high towers give the instance batches very
@@ -116,6 +126,16 @@
     const here = world.point(0), gaze = world.point(100);
     camera.position.set(here.x, here.y, -world.offset);
     camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
+    if(pilot){
+      const nose=world.point(15), ahead=world.point(25);
+      pilot.craft.setThrust(pilot.speed());
+      pilot.craft.position.set(nose.x,nose.y+pilot.lift()-3.65+.17*Math.sin(elapsed*2),-world.offset-15);
+      pilot.craft.rotation.set((ahead.y-nose.y)*.059, -Math.atan2(ahead.x-nose.x,10),bank);
+      camera.position.y+=cameraLift;
+      camera.lookAt(gaze.x,gaze.y+cameraLift-6,-world.offset-100);
+      camera.fov=baseFov+Math.min(5,pilot.speed()*.10);
+      camera.updateProjectionMatrix();
+    }
     visibleSections();
     if (holographic) {
       const climate = holographicClimate(world.distance);
@@ -136,7 +156,8 @@
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     viewport.set(canvas.width, canvas.height, 1);
     camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
-    camera.fov = setting('fov', camera.aspect < 1 ? 70 : 46, 32, 85);
+    baseFov = setting('fov', camera.aspect < 1 ? 70 : 46, 32, 85);
+    camera.fov=baseFov;
     camera.updateProjectionMatrix();
     draw();
   }
@@ -144,11 +165,18 @@
     if (previous !== undefined) {
       const dt = Math.min((now - previous) / 1000, .1);
       elapsed += dt;
-      world.advance(dt, speed);
+      const velocity=pilot ? pilot.update(dt,world.distance) : speed;
+      if(!paused)world.advance(dt,velocity);
+      if(pilot){
+        cameraLift+=(pilot.lift()*.76-cameraLift)*(1-Math.exp(-dt*2.0));
+        const curvature=world.point(32).x-2*world.point(16).x+world.point(0).x;
+        const target=T.MathUtils.clamp(-curvature*.38,-.28,.28);
+        bank+=(target-bank)*(1-Math.exp(-dt*3.7));
+      }
     }
     previous = now;
     draw();
-    frame = requestAnimationFrame(tick);
+    if(!paused)frame = requestAnimationFrame(tick);
   }
   function updatePlayback() {
     cancelAnimationFrame(frame);
@@ -168,17 +196,19 @@
       },
       stats() {
         const { memory, render, programs } = renderer.info;
-        return { dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
+        return { pilot: pilot?.stats(), dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
           builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls, triangles: render.triangles };
       }
     };
   }
-  pause.hidden = false;
+  pause.hidden = playing;
   pause.addEventListener('click', () => {
+    if(pilot){pilot.toggle();return;}
     paused = !paused;
     updatePlayback();
   });
   preference.addEventListener('change', event => {
+    if(pilot)return;
     paused = event.matches;
     updatePlayback();
   });

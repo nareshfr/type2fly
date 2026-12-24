@@ -2,7 +2,7 @@
 
 **Objective** — An independent, endlessly traversable environmental experience alongside the existing aviation game. The primary brief is [futuristic world version.md](futuristic%20world%20version.md). See [WORLD_DESIGN.md](WORLD_DESIGN.md) for the reference inventory and technical plan.
 
-**Current priority** — The [futuristic playable plan](FUTURISTIC_PLAYABLE_PLAN.md) supersedes the linear environmental roadmap. Preserve the original specification as the creative reference. Development is on hold at the user's request. The approved Amber Expanse is the current baseline at `1bc124d`. The next authorized implementation session should start by checking the worktree, recording a checkpoint and preparing the `futuristic-playable` branch. The phase table below records the prior roadmap and completed work.
+**Current priority** — The [playable plan](FUTURISTIC_PLAYABLE_PLAN.md) and [integrated rendering brief](FUTURISTIC_RENDERING_PLAN.md) guide development. The first integrated gameplay milestone is on `futuristic-playable`, with the plan checkpoint at `575ba0f` and the approved environment baseline at `1bc124d`. The phase table records the earlier roadmap.
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
@@ -149,6 +149,16 @@
 
 **Assessment** — The main crossing uses the long perspective and flanking towers of the supplied causeway reference. The basin and sun separate the region from Midnight even in low quality. The reference has more architectural ornament and deeper foreground contrast. Procedural runs past the authored landmarks reuse some tower families. Dust scattering is approximated, and performance was measured on one GPU.
 
-## Next gate
+## Integrated playable milestone
 
-Wait for the user to authorize work on the [futuristic playable plan](FUTURISTIC_PLAYABLE_PLAN.md).
+- The Afterlight selector opens a typing-controlled run. Direct `afterlight.html` retains the ambient mode. The original route, streaming pool, district transitions and Flight entry remain available.
+- `afterlight-vehicle.js` constructs an original faceted hull, canopy and propulsion pods. The finish samples district sky and sign spill. The rear lamps and thrust plumes provide visible drive feedback. The chase camera uses a damped altitude offset, path-based banking and a small speed-dependent field-of-view change.
+- `afterlight-play.js` integrates a ten-transmission library, paced acceleration, lift, stability, a flow bonus, failure, pause, restart and run statistics. The typing rules follow Flight’s immediate character feedback and Backspace recovery. Flight's keyboard handler remains separate because it owns aircraft-specific commands and state.
+- The first rendering pass adds contact darkening at structural joints and under overhangs during gameplay. It builds on the established instancing, emissive light spill, rain, haze and district grading. A new city geometry pass, more substantial material work and independent vehicle collision and steering remain pending.
+- All four existing Node suites passed. In Chrome at 1280 × 720 on the high preset, 651 gameplay frame intervals measured 16.7 ms p95. Browser input completed a transmission, corrected a typo, crossed 480 m, paused, resumed, restarted, depleted the drive and restarted again. The browser also opened the original Flight and ambient Afterlight entries.
+- A separate 60-second browser-input run accepted 418 characters and traveled 3.41 km through seven section joins while retaining ten section slots. [Chase view](docs/validation/playable-chase.jpg), [Chorus at 3.41 km](docs/validation/playable-chorus.jpg), and [run report](docs/validation/playable-report.jpg) are gameplay captures. Further long-session and mobile input testing is pending.
+- Sound created a propulsion take, but the export failed. This milestone is silent. The next audio step is to resolve file delivery and wire reviewed ambience and feedback to the run state.
+
+## Next steps
+
+Review gameplay pacing, build out the transmission library and continue the integrated visual pass from the chase camera. Priorities are more varied close architecture, richer vehicle materials and measured frame pacing on more hardware.

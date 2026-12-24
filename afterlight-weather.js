@@ -29,6 +29,7 @@ const Midnight = (() => {
     const lamps = Array.from({ length: 3 }, () => new T.Vector3());
     const beam = new T.Vector3();
     const uniforms = {
+      chaseView: { value: 0 },
       district: { value: 0 }, districtHue: { value: 0 },
       dust: { value: 0 }, dustFront: { value: -5000 },
       roseMap: { value: null }, tideMap: { value: null }, nacreMap: { value: null },
@@ -52,7 +53,7 @@ const Midnight = (() => {
       uniform highp sampler2DShadow keyMap;
       uniform mat4 keyMatrix;
       uniform vec3 pools[3], viewport, beam, apron, strengths;
-      uniform float clock, origin, beamPower, district, districtHue, dust, dustFront;
+      uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
       uniform vec3 signAxes[3];
       uniform int signCount;
       uniform vec3 signLocations[3], signColors[3];

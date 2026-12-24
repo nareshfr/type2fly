@@ -1,6 +1,6 @@
 ## Futuristic world development
 
-Read [FUTURISTIC_PLAYABLE_PLAN.md](FUTURISTIC_PLAYABLE_PLAN.md) and the current status in WORLD_PROGRESS.md before starting. The playable plan supersedes the environmental phase sequence and authorizes vehicle and gameplay work once the user lifts the hold. Treat the plan as stored reference until then.
+Read [FUTURISTIC_PLAYABLE_PLAN.md](FUTURISTIC_PLAYABLE_PLAN.md), [FUTURISTIC_RENDERING_PLAN.md](FUTURISTIC_RENDERING_PLAN.md) and the current status in WORLD_PROGRESS.md before starting. These plans supersede the environmental phase sequence. Review gameplay changes from the chase camera during a run.
 
 Start each phase by reading the complete `futuristic world version.md`, then `WORLD_PROGRESS.md`. Open the relevant images in `visuals ref/` (including `mock/`) and inspect the actual implementation files. Revisit the specification for significant design decisions. Preserve the original document and the working Flight experience.
 
