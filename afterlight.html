@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afterlight · Type2Fly</title>
+<link rel="stylesheet" href="experiences.css">
+<script src="experience-names.js" defer></script>
+<script src="assets/three.js" defer></script>
+<script src="afterlight-world.js" defer></script>
+<script src="afterlight-city.js" defer></script>
+<script src="afterlight-architecture.js" defer></script>
+<script src="afterlight-weather.js" defer></script>
+<script src="assets/afterlight-campaigns.js" defer></script>
+<script src="afterlight-installations.js" defer></script>
+<script src="afterlight.js" defer></script>
+</head>
+<body class="preview" data-afterlight-page>
+<main class="scene" aria-label="Afterlight environment preview">
+  <canvas id="city" aria-label="3D view of a deserted industrial city"></canvas>
+  <p id="renderer-error" class="renderer-error" role="status" hidden>WebGL 2 is required to open this preview.</p>
+</main>
+<nav class="preview-controls" aria-label="Preview controls">
+  <a href="index.html"><span aria-hidden="true">←</span> Home</a>
+  <button id="preview-pause" type="button" hidden>Pause</button>
+</nav>
+</body>
+</html>

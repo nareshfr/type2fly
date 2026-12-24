@@ -1,0 +1,351 @@
+'use strict';
+
+// World-space fields repeat at whole section boundaries. Keep their phase
+// independent of frame rate, pool index and the floating camera origin.
+const Midnight = (() => {
+  const presets = {
+    low:    { ratio: .78, shadow: 576, drops: 4096 },
+    medium: { ratio: 1, shadow: 1152, drops: 9216 },
+    high:   { ratio: 1.5, shadow: 1536, drops: 16384 }
+  };
+
+  function create(T, renderer, scene, viewport, quality, seed) {
+    const settings = presets[quality];
+    const key = new T.DirectionalLight(0xc3e6ff, 1);
+    key.castShadow = true;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+    // The light has no longitudinal component. The forward sections cast
+    // all the shadows we can see. Reuse this map until the next rebase.
+    const shadow = key.shadow;
+    key.target.position.set(0, 0, -480);
+    key.position.set(-220, 1000, -480);
+    shadow.mapSize.set(settings.shadow, settings.shadow);
+    shadow.autoUpdate = false;
+    Object.assign(shadow.camera, { left: -720, right: 720, top: 720, bottom: -720, near: 1, far: 2000 });
+    shadow.camera.updateProjectionMatrix();
+    scene.add(key, key.target);
+
+    const lamps = Array.from({ length: 3 }, () => new T.Vector3());
+    const beam = new T.Vector3();
+    const uniforms = {
+      signCount: { value: 0 },
+      signLocations: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
+      signColors: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
+      signRadii: { value: new Float32Array(3) },
+      strengths: { value: new T.Vector3(1, 1, 1) },
+      viewport: { value: viewport }, pools: { value: lamps },
+      apron: { value: new T.Vector3() }, grain: { value: afterlightGrain(T) }, clock: { value: 0 }, origin: { value: 0 },
+      keyMatrix: { value: shadow.matrix }, keyMap: { value: null },
+      beam: { value: beam }, beamPower: { value: 0 }
+    };
+    // Three creates the depth attachment on the first shadow pass.
+    function bindShadow() { uniforms.keyMap.value = shadow.map.depthTexture; }
+
+    const field = `
+      uniform sampler2D grain;
+      uniform highp sampler2DShadow keyMap;
+      uniform mat4 keyMatrix;
+      uniform vec3 pools[3], viewport, beam, apron, strengths;
+      uniform float clock, origin, beamPower;
+      uniform int signCount;
+      uniform vec3 signLocations[3], signColors[3];
+      uniform float signRadii[3];
+      float signFalloff(vec3 delta, float radius) {
+        float r2=dot(delta,delta)/(radius*radius);
+        return (1.-smoothstep(.36,1.,r2))/(1.+8.*r2);
+      }
+      vec3 signLight(vec3 p, vec3 n, vec3 reflected, float wet) {
+        vec3 result=vec3(0.);
+        for(int i=0; i<signCount; i++) {
+          vec3 delta=signLocations[i]-p;
+          vec3 direction=normalize(delta+vec3(.001));
+          float face=.12+.88*max(0.,dot(n,direction));
+          float spec=pow(max(0.,dot(reflected,direction)),10.)*wet;
+          result+=signColors[i]*signFalloff(delta,signRadii[i])*(.31*face+.33*spec);
+        }
+        return result;
+      }
+      float visibleSky(vec3 p) {
+        vec3 q=(keyMatrix*vec4(p,1.)).xyz;
+        float inside=1.-smoothstep(.42,.5,max(abs(q.x-.5),abs(q.y-.5)));
+        // Crossfade before either crop of the rebased depth map can end.
+        inside*=1.-smoothstep(445.,596.,cameraPosition.z-p.z);
+        return mix(.63,texture(keyMap,q-vec3(0.,0.,.001)),inside);
+      }
+      vec3 beamDirection() {
+        return normalize(vec3(.75*sin(clock*.164),-1.,.62+.3*cos(clock*.091)));
+      }
+      float beacon(vec3 p) {
+        return .18+.82*smoothstep(.79,.99,cos(clock*3.14+p.x*.15));
+      }
+      vec3 stable(vec3 p) { return vec3(p.x,p.y,p.z-origin); }
+    `;
+    const atmosphere = field + `
+      // Read two drifting cloud scales along the view ray. All frequencies
+      // along Z close over 64 sections so the fog cannot jump at a rebase.
+      float cloud(vec3 p) {
+        vec2 uv = vec2(p.x-.16*p.y+clock*3.,p.z+1.24*p.y);
+        float coarse = texture2D(grain,uv/30720.).r;
+        float fine = texture2D(grain,uv/7680.+vec2(0.,clock/960.)).g;
+        return coarse*.7 + fine*.3;
+      }
+      vec3 skyColor(vec3 direction) {
+        float altitude=smoothstep(-.12,.54,direction.y);
+        vec3 p=stable(cameraPosition)+direction*1550.;
+        float overcast=cloud(p);
+        float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
+        vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
+        return (sky+glow*vec3(.117,.173,.19))*(.913+.163*overcast);
+      }
+      // Closest approach between the sightline and the moving light cone.
+      // Limit integration to the visible segment ending at the first surface.
+      vec3 shaft(vec3 ray, float depth) {
+        if(beamPower<=0.) return vec3(0.);
+        vec3 axis=beamDirection(), v=beam-cameraPosition;
+        float c=dot(ray,axis);
+        float t=clamp((c*dot(v,ray)-dot(v,axis))/max(.001,1.-c*c),0.,330.);
+        vec3 center=v+axis*t;
+        float d=dot(center,ray);
+        float r=2.6+t*.103;
+        float x=length(center-d*ray)/r;
+        float visible=smoothstep(-r,r,depth-d)*smoothstep(0.,30.,d);
+        float lobe=exp(-2.4*x*x)+.22*exp(-.36*x*x);
+        float light=visible*beamPower*exp(-t*.008)*(1.-smoothstep(245.,330.,t));
+        return vec3(.28,.39,.43)*light*lobe;
+      }
+      vec3 installationMist(vec3 ray, float depth) {
+        vec3 result=vec3(0.);
+        for(int i=0; i<signCount; i++) {
+          vec3 delta=signLocations[i]-cameraPosition;
+          float closest=clamp(dot(delta,ray),0.,depth);
+          vec3 offset=delta-closest*ray;
+          float r=signRadii[i]*.62;
+          float path=signFalloff(offset,r)*smoothstep(3.,r,closest);
+          float fogDensity=.55+.45*cloud(stable(cameraPosition)+closest*ray);
+          result+=signColors[i]*path*fogDensity*.24;
+        }
+        return result;
+      }
+      vec3 graded(vec3 color, vec2 uv) {
+        vec2 p=uv-.5;
+        float grainValue=texture2D(grain,gl_FragCoord.xy/256.).a-.5;
+        color*=1.-.32*dot(p,p);
+        // Gentle shoulder retains amber highlights instead of clipping them.
+        vec3 bright=max(color-.68,0.);
+        return min(color,.68)+bright/(1.+bright*2.6)+grainValue*.012;
+      }
+      vec3 aerial(vec3 color, vec3 ray, float d) {
+        vec3 middle=stable(cameraPosition)+ray*(.54*d);
+        vec3 endPoint=stable(cameraPosition)+ray*d;
+        float clouds=cloud(middle);
+        float well=1.-smoothstep(-185.,64.,endPoint.y+100.*(clouds-.5));
+        float ceiling=smoothstep(165.,455.,endPoint.y+135.*(clouds-.5));
+        float bank=exp(-abs(middle.y+30.+140.*(clouds-.5))*.016);
+        float optical=d*(.00091+.00087*well+.00079*bank+.00155*ceiling);
+        optical*=strengths.y*(.83+.33*clouds);
+        vec3 sky=skyColor(ray);
+        vec3 mist=mix(vec3(.14,.198,.223),sky,.49+.44*ceiling-.29*well);
+        mist+=vec3(.049,.053,.049)*bank;
+        color=mix(color,mist,1.-exp(-optical));
+        return mix(color,sky,smoothstep(${AfterlightWorld.horizon-650}.,${AfterlightWorld.horizon}.,d));
+      }`;
+
+    const sky = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+      uniforms, depthWrite: false,
+      vertexShader: `
+        varying vec3 sight;
+        void main(){
+          sight=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
+          gl_Position=vec4(position.xy,1.,1.);
+        }`,
+      fragmentShader: atmosphere + `
+        varying vec3 sight;
+        void main(){
+          vec3 ray=normalize(sight);
+          gl_FragColor=vec4(graded(skyColor(ray)+shaft(ray,${AfterlightWorld.horizon}.)+installationMist(ray,${AfterlightWorld.horizon}.),gl_FragCoord.xy/viewport.xy),1.);
+        }`
+    }));
+    // Fill untouched pixels last to skip sky shading behind the city.
+    const background = new T.Group();
+    background.renderOrder = 100;
+    background.add(sky);
+    sky.frustumCulled = false;
+    scene.add(background);
+
+    // One draw for the near and far rain volumes. Positions wrap through
+    // the moving frustum but the trajectories are anchored in world space.
+    const quad = new T.PlaneGeometry(1, 1);
+    function particles(count, vertex, fragment, order, additive = false, geometry = null) {
+      const mat = new T.ShaderMaterial({
+        uniforms, transparent: true, depthWrite: false,
+        vertexShader: field + vertex, fragmentShader: field + fragment
+      });
+      if (additive) mat.blending = 2; // AdditiveBlending in the local Three subset
+      mat.onBeforeRender = bindShadow;
+      const mesh = geometry ? new T.Mesh(geometry, mat) : new T.InstancedMesh(quad, mat, count);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // Batch the small streaks into one indexed mesh. Each quad stores
+    // only a fixed random seed in position and shares the same shader.
+    const m = new T.Matrix4();
+    let bits = seed;
+    function next() {
+      bits = (Math.imul(bits, 1664525)+1013904223) >>> 0;
+      return bits/4294967296;
+    }
+    const fieldGeometry = new T.BufferGeometry();
+    const seeds = new Float32Array(settings.drops*12);
+    const indices = [];
+    for (let i=0; i<settings.drops; i++) {
+      const x=next(), y=next(), z=next(), v=4*i;
+      for (let j=0; j<4; j++) {
+        const k=(v+j)*3;
+        seeds[k]=x;
+        seeds[k+1]=y;
+        seeds[k+2]=z;
+      }
+      indices.push(v,v+1,v+2, v+2,v+1,v+3);
+    }
+    fieldGeometry.setAttribute('position',new T.Float32BufferAttribute(seeds,3));
+    fieldGeometry.setIndex(indices);
+    particles(settings.drops, `
+      varying vec2 coord;
+      varying vec3 radiance;
+      void main() {
+        vec3 seed=position;
+        bool closeDrop=seed.x<.44;
+        seed.x=closeDrop ? seed.x/.44 : (seed.x-.44)/.56;
+        vec2 corner=vec2(gl_VertexID & 1,(gl_VertexID >> 1) & 1)-.5;
+        vec3 size=closeDrop ? vec3(83.,54.,48.) : vec3(326.,196.,240.);
+        float speed=(closeDrop ? 13. : 17.)+seed.z*3.;
+        vec3 falls=vec3(speed*.053,-speed,0.)*clock;
+        vec3 r=mod(seed*size+falls-stable(cameraPosition)+size*vec3(.5,.5,0.),size)
+          -size*vec3(.5,.5,1.);
+        float depth=-r.z/size.z;
+        float fade=smoothstep(.04,.19,depth)*(1.-smoothstep(.8,1.,depth));
+        fade*=1.-smoothstep(.39,.5,max(abs(r.x/size.x),abs(r.y/size.y)));
+        vec3 pos=cameraPosition+r;
+        float l=(closeDrop ? 1.23 : 2.14)*(.65+seed.y*.63);
+        pos+=vec3(-.053,1.,0.)*corner.y*l;
+        vec4 view=viewMatrix*vec4(pos,1.);
+        float width=max(.014,-view.z*2.8/(viewport.y*projectionMatrix[1][1]));
+        view.x+=corner.x*width;
+        gl_Position=projectionMatrix*view;
+        coord=corner*2.;
+        vec3 light=vec3(.49,.65,.71)*(.12+.88*visibleSky(pos));
+        if(pools[0].y>-1000.) for(int i=0;i<3;i++) {
+          vec3 v=pools[i]-pos;
+          light+=vec3(2.6,1.42,.67)*345./(345.+dot(v,v))*(1.-smoothstep(265.,345.,cameraPosition.z-pools[i].z));
+        }
+        if(beamPower>0.) {
+          vec3 p=pos-beam, dir=beamDirection();
+          float t=clamp(dot(p,dir),0.,290.);
+          light+=vec3(.76,.87,.92)*beamPower*(1.-smoothstep(1.,4.+t*.12,length(p-dir*t)));
+        }
+        for(int i=0;i<signCount;i++) {
+          light+=2.25*signColors[i]*signFalloff(signLocations[i]-pos,signRadii[i]);
+        }
+        radiance=light*fade*strengths.x*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
+      }`, `
+      varying vec2 coord;
+      varying vec3 radiance;
+      void main(){
+        float alpha=(1.-abs(coord.x))*(1.-coord.y*coord.y);
+        gl_FragColor=vec4(radiance,alpha);
+      }`, 30, true, fieldGeometry);
+    const steam = particles(5*cityCapacity.stack, `
+      varying vec2 coord;
+      varying float strength, phase;
+      void main(){
+        vec3 src=instanceMatrix[3].xyz;
+        float w=instanceMatrix[0][0];
+        vec4 p=viewMatrix*vec4(src,1.);
+        coord=uv;
+        phase=src.x*.036;
+        strength=.49*(1.-smoothstep(420.,1200.,length(p.xyz)));
+        p.xy+=vec2(position.x*w*2.9+uv.y*w*.68,uv.y*w*2.7);
+        gl_Position=projectionMatrix*p;
+      }`, `
+      varying vec2 coord;
+      varying float strength, phase;
+      void main(){
+        vec2 q=vec2(coord.x,coord.y-clock*.061);
+        float wave=texture2D(grain,q*.024+phase).r;
+        float n=texture2D(grain,q*.069+vec2(phase,clock*.016)).g;
+        float t=coord.y;
+        float radial=abs(coord.x-.5+.26*t*(wave-.5));
+        float density=1.-smoothstep(.018,.125+t*.36,radial);
+        density*=smoothstep(0.,.06,t)*(1.-smoothstep(.1,1.,t));
+        gl_FragColor=vec4(.54,.65,.68,strength*density*(.17+wave*.55+n*.51));
+      }`, 10);
+
+    // Depth-tested halos around actual luminous fittings. No full-screen
+    // blur of the skyline, wall panels or sky.
+    const glow = particles(5*cityCapacity.light, `
+      varying vec2 coord;
+      varying vec3 power;
+      void main(){
+        vec3 src=instanceMatrix[3].xyz;
+        vec4 p=viewMatrix*vec4(src,1.);
+        float size=instanceMatrix[0][0];
+        bool red=instanceMatrix[1][1]<0.;
+        float fade=1.-smoothstep(200.,1200.,length(p.xyz));
+        power=red ? vec3(1.,.105,.024)*beacon(src) : vec3(1.,.51,.17);
+        power*=strengths.z*fade*(size>16. ? .82 : .4);
+        coord=position.xy*2.;
+        p.z+=min(1.6,size*.12);
+        p.xy+=position.xy*(size+max(0.,-p.z)*.019);
+        gl_Position=projectionMatrix*p;
+      }`, `
+      varying vec2 coord;
+      varying vec3 power;
+      void main(){
+        float r2=dot(coord,coord);
+        float brightness=exp(-5.5*r2)*.4+exp(-38.*r2)*.85;
+        gl_FragColor=vec4(power,brightness);
+      }`, 20, true);
+
+    let builds = -1;
+    function update(world, camera, seconds) {
+      if (world.builds !== builds) {
+        shadow.needsUpdate = true;
+        builds = world.builds;
+      }
+      uniforms.origin.value = (world.distance-world.offset)%30720;
+      uniforms.clock.value = seconds;
+      uniforms.beamPower.value = 0;
+      glow.count = steam.count = 0;
+      for (const p of lamps) p.set(0,-5000,0);
+      for (const { data } of world.slots) {
+        const z = data.position.z, start = camera.position.z-z;
+        if (!data.visible || start > 1200 || start < -960) continue;
+        if (data.lamps.length && start >= -248 && start <= 226) {
+          uniforms.apron.value.set(data.apron.x, data.apron.y, z-data.apron.d);
+          data.lamps.forEach((p,i) => lamps[i].set(p.x,p.y,z-p.d));
+        }
+        for (const p of data.effects) {
+          if (p.type === 'beam') {
+            const distance = start+p.d;
+            const strength = (1-T.MathUtils.smoothstep(distance,330,710))*T.MathUtils.smoothstep(distance,-65,85);
+            if (strength > uniforms.beamPower.value) {
+              uniforms.beamPower.value = strength;
+              beam.set(p.x,p.y,z-p.d);
+            }
+            continue;
+          }
+          const mesh = p.type === 'steam' ? steam : glow;
+          m.makeScale(p.size,p.type === 'beacon' ? -1 : 1,1).setPosition(p.x,p.y,z-p.d);
+          mesh.setMatrixAt(mesh.count++, m);
+        }
+      }
+      glow.instanceMatrix.needsUpdate = steam.instanceMatrix.needsUpdate = true;
+    }
+    return { uniforms, atmosphere, update, bindShadow, ratio: settings.ratio };
+  }
+  return { presets, create };
+})();

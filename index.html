@@ -3,105 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Type2Fly · Cape Meridian</title>
-<link rel="stylesheet" href="style.css">
+<title>Type2Fly</title>
+<link rel="stylesheet" href="experiences.css">
+<script src="experience-names.js" defer></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<defs>
-<symbol id="cameraIcon" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></symbol>
-<symbol id="closeIcon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-<symbol id="playIcon" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z" fill="currentColor"/></symbol>
-<symbol id="moonIcon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><path d="M17 3v5m-2.5-2.5h5"/></symbol>
-<symbol id="sunIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
-<symbol id="radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
-<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m0 9 3-4m3-3 2-2"/></symbol>
-<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/></symbol>
-<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m-5 0 5-5"/></symbol>
-<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.3" d="M8 5.8v12.4M16 5.8v12.4"/></symbol>
-<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.5a2.8 2.8 0 1 1 4.3 2.4c-1 .7-1.5.9-1.5 2m0 3h.01"/></symbol>
-<symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.3 10a8 8 0 1 1 .6 6"/></symbol>
-<symbol id="key" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15.2h8"/></symbol>
-<symbol id="meter" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3Zm9-5 4-5"/><circle cx="12" cy="13" r="1.3"/></symbol>
-<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
-<symbol id="pulse" viewBox="0 0 24 24"><path d="M1 12h5l3-8 5 16 3-8h6"/></symbol>
-<symbol id="location" viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
-</defs></svg>
-<main>
-<section id="sky" aria-label="Flight view">
-<canvas id="world"></canvas>
-<div class="shade"></div>
-<header>
-<div class="brand"><svg viewBox="0 0 64 36" aria-hidden="true"><path fill="currentColor" d="M32 1q3 1 3 8v4l24 8v4l-24-4v8l6 4v2l-9-2-9 2v-2l6-4v-8L5 25v-4l24-8V9q0-7 3-8Z"/><path stroke="currentColor" stroke-width="2" fill="none" d="M12 14a23 23 0 0 1 12-9m16 0a23 23 0 0 1 12 9"/></svg><h1>TYPE<span>2</span>FLY</h1></div>
-<div id="modes" role="group" aria-label="Choose flight">
-<button data-mode="full">Full flight</button><button data-mode="cruise">Cruise · 60s</button><button data-mode="landing">Landing</button></div>
-<div class="clock" hidden><svg class="icon"><use href="#timer"/></svg><span id="time">01:00</span><span id="legs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>
-<nav aria-label="Flight controls">
-<button id="cameraBtn" title="Camera zoom" aria-label="Camera zoom" aria-expanded="false" aria-controls="lens"><svg class="icon"><use href="#cameraIcon"/></svg></button>
-<button id="nightBtn" title="Switch to night" aria-label="Night flight" aria-pressed="false"><svg class="icon"><use id="lightIcon" href="#moonIcon"/></svg></button>
-<button id="helpBtn" title="How to play" aria-label="How to play"><svg class="icon"><use href="#help"/></svg></button>
-<button id="soundBtn" title="Sound off" aria-label="Sound off" aria-pressed="false"><svg class="icon"><use id="audioIcon" href="#silent"/></svg></button>
-<button id="pauseBtn" title="Pause (Esc)" aria-label="Pause flight"><svg class="icon"><use href="#pause"/></svg></button>
-</nav>
-</header>
-<div id="speed" class="tape"><div class="tapeTitle">AIRSPEED</div><canvas></canvas><div class="value"><b>110</b><small>KT</small></div><span id="thrust"></span></div>
-<div id="alt" class="tape"><div class="tapeTitle">ALTITUDE</div><canvas></canvas><div class="value"><b>1,200</b><small>FT</small></div><span id="weather"></span></div>
-<div class="route"><svg class="icon"><use href="#location"/></svg><span id="locationName">Cape Meridian</span></div>
-<div class="guidance"><div id="flightState"><i></i><span>Level flight</span></div>
-<div id="hint" role="status"><svg class="icon"><use href="#key"/></svg><span>Start typing to fly</span></div></div>
-<div class="band" id="band">Safe altitude <strong>900–1,500 FT</strong></div>
-</section>
-<section class="console" id="panel">
-<div class="label"><svg class="icon"><use href="#radio"/></svg><span id="channel">ATC transmission</span></div>
-<div class="copy" id="copy">
-<div id="lines" aria-hidden="true">
-  <div id="stream"><span id="startTip">Type to start</span><span id="past"></span><span id="typed"></span><span id="caret"></span><span id="tail"></span><span id="ahead"></span></div>
-</div>
-<div id="rollout" hidden>Touchdown · Auto braking</div>
-<div id="cockpit" hidden>
-  <div id="command"></div>
-  <div class="timing">
-    <div class="cueText"><strong id="cueAction"></strong><span id="height"></span></div>
-    <div class="track"><i id="needle"></i></div>
-    <div class="cueScale"><span>60 ft</span><span>Target 22 ft</span><span>0 ft</span></div>
-  </div>
-</div>
-<input id="entry" aria-label="Transcribe the radio message" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" inputmode="text">
-</div>
-</section>
-<div class="foot">
-<div class="stat"><svg class="icon"><use href="#meter"/></svg><strong id="wpm">0</strong> WPM</div>
-<div class="stat"><svg class="icon"><use href="#target"/></svg><strong id="accuracy">100%</strong> Accuracy</div>
-<div class="stat"><svg class="icon"><use href="#pulse"/></svg><strong id="stability">100%</strong> Stability<div id="segments"></div></div>
-<div class="pace"><span>Target WPM</span><div role="group" aria-label="Target words per minute"><button data-pace="25">25</button><button data-pace="40" aria-pressed="true">40</button><button data-pace="55">55</button></div></div>
-</div>
-<div id="lens" hidden><label for="zoom">Camera zoom</label><output for="zoom" id="magnification">1.00×</output>
-<input id="zoom" type="range" min="75" max="170" value="100" step="5"><button id="resetZoom" title="Reset zoom" aria-label="Reset zoom"><svg class="icon"><use href="#reset"/></svg></button></div>
-<section id="review" hidden aria-label="Flight replay">
-<button id="playback" aria-label="Play replay"><svg class="icon"><use id="playIconUse" href="#playIcon"/></svg></button>
-<div class="scrub"><div><span id="sceneLabel">Final moments</span><span id="position"></span></div><input type="range" id="seek" min="0" step="0.01" aria-label="Replay position"></div>
-<button id="reportBtn">Flight report</button>
-<button id="retryBtn" title="Restart flight" aria-label="Restart flight"><svg class="icon"><use href="#reset"/></svg></button>
-</section>
+<header class="identity"><h1>TYPE<span>2</span>FLY</h1></header>
+<main class="selector" aria-label="Choose an experience">
+  <a class="choice flight" href="flight.html">
+    <span class="caption"><span>Flight</span><span class="arrow" aria-hidden="true">↗</span></span>
+  </a>
+  <a class="choice city" href="afterlight.html">
+    <span class="caption"><span data-afterlight-name>Afterlight</span><span class="arrow" aria-hidden="true">↗</span></span>
+  </a>
 </main>
-<dialog id="modal" aria-labelledby="title">
-<button id="closeReport" hidden title="View final frame (Esc)" aria-label="Close report and view final frame"><svg class="icon"><use href="#closeIcon"/></svg></button>
-<div class="label" id="kicker"></div><h2 id="title"></h2><div id="details"></div>
-<div class="actions"><button id="watch" hidden><svg class="icon"><use href="#playIcon"/></svg>Replay</button><button id="primary"></button><button id="secondary"><svg class="icon"><use href="#reset"/></svg>Restart</button></div>
-</dialog>
-<script src="assets/three.js"></script>
-<script src="approach.js"></script>
-<script src="route.js"></script>
-<script src="assets/a380.js"></script>
-<script src="assets/parked.js"></script>
-<script src="airport.js"></script>
-<script src="scene.js"></script>
-<script src="jet-audio.js"></script>
-<script src="assets/radio.js"></script>
-<script src="communications.js"></script>
-<script src="transmissions.js"></script>
-<script src="finale.js"></script>
-<script src="impact.js"></script>
-<script src="flight.js"></script>
 </body>
 </html>

@@ -285,3 +285,15 @@ dialog.report::backdrop{background:#04142352;backdrop-filter:blur(3px)}
 @media(max-width:700px){#lens{top:calc(clamp(16px,3vh,34px) + 38px)}
   main:has(#lens:not([hidden])) .console{top:max(112px,14vh)}}
 @media(max-width:410px){#lens{width:94vw;grid-template-columns:auto 1fr 42px auto;gap:6px;padding-left:10px;font-size:12px}}
+
+.flight-home{display:grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff42;border-radius:10px;background:#0c253d99;color:white;text-decoration:none;font-size:25px;line-height:1}
+.flight-home:hover{background:#25475d}
+.flight-home:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(max-width:840px){.flight-home{width:33px;height:33px}}
+@media(max-width:650px){.flight-home{width:28px;height:33px;font-size:22px}}
+@media(max-width:415px){
+  .flight-home{width:24px}
+  #modes{padding:2px}
+  #modes button{font-size:10px;padding-inline:4px}
+  .full .clock{min-width:0;padding-inline:6px}
+}

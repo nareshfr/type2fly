@@ -1,0 +1,245 @@
+'use strict';
+
+// Fixed campaign art and layout. Only the installation transforms recycle.
+function afterlightInstallations(T, weather, onReady) {
+  const colors = {
+    aureline: [1.16, .54, .19, 240],
+    verdant: [.32, .71, .81, 207],
+    orrery: [.40, .83, .91, 186]
+  };
+
+  function plate(name, width, height, layout) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const tex = new T.DataTexture(new Uint8Array(width*height*4), width, height, T.RGBAFormat);
+    tex.flipY = true;
+    tex.generateMipmaps = true;
+    tex.minFilter = 1008; // LinearMipmapLinearFilter in the bundled Three subset
+    tex.magFilter = T.LinearFilter;
+
+    function paint(image) {
+      ctx.fillStyle = '#121e25';
+      ctx.fillRect(0, 0, width, height);
+      if (image) ctx.drawImage(image, 0, 0, width, height);
+      layout(ctx);
+      tex.image.data.set(ctx.getImageData(0, 0, width, height).data);
+      tex.needsUpdate = true;
+    }
+
+    paint();
+    if (name) {
+      const art = new Image();
+      art.onload = () => { paint(art); onReady(); };
+      art.src = afterlightCampaigns[name];
+    }
+    return tex;
+  }
+
+  function copy(ctx, text, x, y, font, color, tracking = '0px') {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.letterSpacing = tracking;
+    ctx.fillText(text, x, y);
+  }
+
+  const cream = '#fff0d8';
+  const amber = '#e4b78a';
+  const silver = '#dce9e9';
+  const aureline = plate('aureline', 640, 960, ctx => {
+    const fade = ctx.createLinearGradient(0, 650, 0, 925);
+    fade.addColorStop(0, 'transparent');
+    fade.addColorStop(1, '#130e0c');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 650, 640, 310);
+    ctx.strokeStyle = '#dbac7b';
+    ctx.strokeRect(25, 27, 590, 906);
+    ctx.fillStyle = amber;
+    ctx.fillRect(47, 722, 546, 2);
+    copy(ctx, 'AURELINE', 47, 776, 'bold 31px system-ui', amber, '8px');
+    copy(ctx, 'One more', 44, 837, '58px Georgia', cream);
+    copy(ctx, 'sunset.', 44, 891, 'italic 60px Georgia', cream);
+    copy(ctx, 'SENSORY ARCHIVE     /     01', 311, 889, '15px monospace', amber, '1px');
+  });
+  const verdant = plate('verdant', 1024, 416, ctx => {
+    copy(ctx, 'VELORAN', 46, 71, 'bold 30px system-ui', silver, '7px');
+    ctx.fillStyle = '#8dbac6';
+    ctx.fillRect(48, 96, 351, 2);
+    copy(ctx, 'A garden', 44, 179, '67px Georgia', silver);
+    copy(ctx, 'under glass.', 44, 255, 'italic 65px Georgia', silver);
+    copy(ctx, 'SEED BANK  /  RESERVE 09', 48, 341, 'bold 20px monospace', '#aaccd2', '1px');
+    ctx.strokeStyle = 'rgba(200,225,230,.66)';
+    ctx.strokeRect(22, 21, 980, 374);
+  });
+  const concourse = plate(null, 1024, 72, ctx => {
+    copy(ctx, '◈  M I D N I G H T    /    I N T E R C H A N G E', 30, 47, 'bold 29px system-ui', cream);
+    copy(ctx, 'M–02', 880, 47, 'bold 29px monospace', amber);
+  });
+
+  function panel(texture, campaign) {
+    return new T.ShaderMaterial({
+      uniforms: { ...weather.uniforms, art: { value: texture } },
+      vertexShader: `
+        varying vec2 coord;
+        varying vec3 point;
+        void main() {
+          coord=uv;
+          point=(modelMatrix*vec4(position,1.)).xyz;
+          gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+        }`,
+      fragmentShader: weather.atmosphere + `
+        uniform sampler2D art;
+        varying vec2 coord;
+        varying vec3 point;
+        void main() {
+          vec3 delta=point-cameraPosition;
+          float d=length(delta);
+          vec3 eye=delta/d;
+          vec2 q=coord;
+          float pulse=.94+.06*sin(clock*.46+q.y*3.);
+          float scan=1.-smoothstep(.0,.12,abs(q.y-fract(clock*.082)));
+          float fine=1.-smoothstep(.18,.48,fwidth(q.y)*216.);
+          float lines=.96+.04*cos(q.y*1357.)*fine;
+          float fault=step(.94,fract(clock/23.))*step(.66,q.y)*step(q.y,.71);
+          vec3 color=texture2D(art,q).rgb;
+          color*= ${campaign ? '1.3*pulse*lines*(1.-.28*fault)+.20*scan' : '.95'};
+          color=aerial(color,eye,d)+shaft(eye,d)+installationMist(eye,d);
+          gl_FragColor=vec4(graded(color,gl_FragCoord.xy/viewport.xy),1.);
+        }`
+    });
+  }
+
+  const plateGeometry = new T.PlaneGeometry(1, 1);
+  const materials = {
+    aureline: panel(aureline, true),
+    verdant: panel(verdant, true),
+    concourse: panel(concourse, false)
+  };
+
+  const projection = new T.ShaderMaterial({
+    uniforms: weather.uniforms,
+    transparent: true, depthWrite: false,
+    blending: 2, // AdditiveBlending
+    vertexShader: `
+      varying vec3 local, point;
+      void main() {
+        local=position;
+        point=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+      }`,
+    fragmentShader: weather.atmosphere + `
+      varying vec3 local, point;
+      void main() {
+        float d=length(point-cameraPosition);
+        float sweep=1.-smoothstep(0.,.065,abs(local.y-.57*sin(clock*.62)));
+        float stripe=.68+.32*cos(local.y*330.);
+        float meridian=abs(cos(atan(local.z,local.x)*9.));
+        float contour=1.-smoothstep(.03,.18,meridian);
+        stripe*=.87+.3*contour;
+        float alpha=(.091+.17*stripe+.39*sweep)*(1.-smoothstep(410.,1170.,d));
+        vec3 hue=mix(vec3(.21,.64,.72),vec3(.62,.95,1.),sweep);
+        gl_FragColor=vec4(hue,alpha);
+      }`
+  });
+  const orbit = new T.TorusGeometry(.46, .012, 6, 96);
+  const sphere = new T.SphereGeometry(.32, 64, 32);
+  const projectionCone = new T.CylinderGeometry(.29, .019, .44, 32, 1, true);
+  const projectorLight = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: 2,
+    vertexShader: `
+      varying vec3 point, radial;
+      varying float height;
+      void main() {
+        point=(modelMatrix*vec4(position,1.)).xyz;
+        radial=vec3(position.x,0.,position.z);
+        height=uv.y;
+        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 point, radial;
+      varying float height;
+      void main() {
+        vec3 sight=cameraPosition-point;
+        float softness=abs(dot(normalize(sight),normalize(radial)));
+        float endFade=smoothstep(0.,.18,height)*(1.-smoothstep(.42,1.,height));
+        float distanceFade=1.-smoothstep(260.,910.,length(sight));
+        gl_FragColor=vec4(.24,.62,.7,softness*endFade*distanceFade*.09);
+      }`
+  });
+
+  function allocate(group) {
+    group.panel = new T.Mesh(plateGeometry, materials.concourse);
+    group.panel.visible = false;
+    group.add(group.panel);
+    group.hologram = new T.Group();
+    group.hologram.visible = false;
+    const core = new T.Mesh(sphere, projection);
+    group.hologram.add(core);
+    group.projectionCone = new T.Mesh(projectionCone, projectorLight);
+    group.projectionCone.visible = false;
+    group.projectionCone.renderOrder = 12;
+    group.add(group.projectionCone);
+    for (let i=0; i<3; i++) {
+      const ring = new T.Mesh(orbit, projection);
+      ring.rotation.set(.57+i*1.11, .33+i*.84, .2);
+      ring.renderOrder = 13;
+      group.hologram.add(ring);
+    }
+    group.add(group.hologram);
+    group.displays = [];
+  }
+
+  function place(group, name, x, y, d, width, height, yaw) {
+    if (name === 'orrery') {
+      group.hologram.visible = true;
+      group.hologram.position.set(x,y,-d);
+      group.hologram.scale.setScalar(width);
+      group.projectionCone.position.set(x,y-width*.4,-d);
+      group.projectionCone.scale.setScalar(width);
+      group.projectionCone.visible = true;
+    } else {
+      const mesh = group.panel;
+      mesh.material = materials[name];
+      mesh.position.set(x,y,-d);
+      mesh.scale.set(width,height,1);
+      mesh.rotation.y = yaw;
+      mesh.visible = true;
+    }
+    if (colors[name]) group.displays.push({ x, y, d, name });
+  }
+
+  function reset(group) {
+    group.panel.visible = group.hologram.visible = group.projectionCone.visible = false;
+    group.displays.length = 0;
+  }
+
+  function update(world, camera, seconds, enabled) {
+    const { signLocations, signColors, signRadii, signCount } = weather.uniforms;
+    let count = 0;
+    for (const { data } of world.slots) {
+      data.hologram.rotation.set(.07, seconds*.13, -.18);
+      if (!enabled) {
+        data.panel.visible = data.hologram.visible = data.projectionCone.visible = false;
+        continue;
+      }
+      for (const source of data.displays) {
+        const z = data.position.z-source.d;
+        const distance = camera.position.distanceToSquared(
+          signLocations.value[count].set(source.x,source.y,z)
+        );
+        if (distance >= 1160*1160) continue;
+        const [r,g,b,radius] = colors[source.name];
+        const strength = (1-T.MathUtils.smoothstep(distance,800*800,1160*1160))*(.93+.07*Math.sin(seconds*.46));
+        signColors.value[count].set(r*strength,g*strength,b*strength);
+        signRadii.value[count] = radius;
+        count++;
+        if (count === signLocations.value.length) break;
+      }
+      if (count === signLocations.value.length) break;
+    }
+    signCount.value = count;
+  }
+
+  return { allocate, reset, place, update };
+}

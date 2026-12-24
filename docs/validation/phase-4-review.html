@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight District · Atmosphere and lighting</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 1640px; padding: 3vw; background: #0f171e; color: #dbe5ea; font: 16px/1.55 system-ui, sans-serif }
+  h1, h2 { line-height: 1.12; font-weight: 550; margin: .45em 0 }
+  h1 { font-size: clamp(2rem,5vw,4.2rem); letter-spacing: -.045em }
+  p { max-width: 86ch; color: #b6c7d2 }
+  a, small { color: #f0c895; text-underline-offset: .2em }
+  small { text-transform: uppercase; letter-spacing: .14em }
+  nav { display: flex; align-items: center; gap: .65em; background: #0f171e; position: sticky; top: 0; padding: 1em 0; border-bottom: 1px solid #40515c; flex-wrap: wrap }
+  label, input { cursor: pointer; accent-color: #e5af6b }
+  nav a { margin-left: auto }
+  section { padding: 2em 0; border-bottom: 1px solid #40515c }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1em }
+  img { display: block; width: 100%; margin: .45em 0 }
+  .old, body:has(#old:checked) .ref { display: none }
+  body:has(#old:checked) .old { display: block }
+  @media(max-width: 740px) { .pair { grid-template-columns: 1fr } nav a { display: none } }
+</style>
+<header>
+  <small>Afterlight &nbsp; / &nbsp; Phase 4</small>
+  <h1>Midnight District</h1>
+  <p>Rain, light and depth along seed 658. These captures use the running WebGL preview at 1280 × 760, high quality, 46° vertical field of view and weather time zero. Toggle Phase 3.5 for the same camera positions before this pass. Select an image for the full view.</p>
+</header>
+<nav aria-label="Comparison image">
+  Compare with
+  <label><input type="radio" name="pair" checked> Reference</label>
+  <label><input type="radio" name="pair" id="old"> Phase 3.5</label>
+  <a href="../../afterlight.html">Open Afterlight ↗</a>
+</nav>
+<main>
+<section>
+  <small>0 m</small>
+  <h2>Station apron</h2>
+  <div class="pair">
+    <div class="current">Phase 4<a href="phase-4-0.jpg"><img src="phase-4-0.jpg" alt="Phase 4 · Station apron"></a></div>
+    <div class="ref">Midnight air taxi over neo-city<a href="../../visuals%20ref/mock/Midnight%20air%20taxi%20over%20neo-city-2.png"><img src="../../visuals%20ref/mock/Midnight%20air%20taxi%20over%20neo-city-2.png" alt="Midnight air taxi over neo-city · Station apron"></a></div>
+    <div class="old">Phase 3.5<a href="phase-3.5-0.jpg"><img src="phase-3.5-0.jpg" alt="Phase 3.5 · Station apron"></a></div>
+  </div>
+  <p>Warm streaks on the apron follow the station lamps. The sloping wall stays legible against a colder shaft of mist. The reference has softer light around the doors and a stronger reflection of the surrounding architecture. The preview models lamp reflections and sky sheen only.</p>
+</section>
+<section>
+  <small>990 m</small>
+  <h2>Below the suspended hall</h2>
+  <div class="pair">
+    <div class="current">Phase 4<a href="phase-4-990.jpg"><img src="phase-4-990.jpg" alt="Phase 4 · Below the suspended hall"></a></div>
+    <div class="ref">Art Dept 14<a href="../../visuals%20ref/Blade%20Runner%20Art%20Dept%2014.jpg"><img src="../../visuals%20ref/Blade%20Runner%20Art%20Dept%2014.jpg" alt="Art Dept 14 · Below the suspended hall"></a></div>
+    <div class="old">Phase 3.5<a href="phase-3.5-990.jpg"><img src="phase-3.5-990.jpg" alt="Phase 3.5 · Below the suspended hall"></a></div>
+  </div>
+  <p>The girders pass into shadow above the camera. The searchlight catches rain near the top left. The cable span remains visible through the lower mist. Compared with Art Dept 14, the piers are less isolated and the background has more detail.</p>
+</section>
+<section>
+  <small>1,440 m</small>
+  <h2>Transfer towers</h2>
+  <div class="pair">
+    <div class="current">Phase 4<a href="phase-4-1440.jpg"><img src="phase-4-1440.jpg" alt="Phase 4 · Transfer towers"></a></div>
+    <div class="ref">City still 29033<a href="../../visuals%20ref/blade-runner-2049-2017-326-29033.jpg"><img src="../../visuals%20ref/blade-runner-2049-2017-326-29033.jpg" alt="City still 29033 · Transfer towers"></a></div>
+    <div class="old">Phase 3.5<a href="phase-3.5-1440.jpg"><img src="phase-3.5-1440.jpg" alt="Phase 3.5 · Transfer towers"></a></div>
+  </div>
+  <p>The isolated crown dissolves into blue-grey air while the nearer tower keeps its ribbed silhouette. The reference has fewer warm windows, deeper blacks and a broken horizon of luminous signs. Signs stay outside Phase 4.</p>
+</section>
+<section>
+  <small>3,450 m</small>
+  <h2>Open rail crossing</h2>
+  <div class="pair">
+    <div class="current">Phase 4<a href="phase-4-3450.jpg"><img src="phase-4-3450.jpg" alt="Phase 4 · Open rail crossing"></a></div>
+    <div class="ref">City still 29135<a href="../../visuals%20ref/blade-runner-2049-2017-326-29135.jpg"><img src="../../visuals%20ref/blade-runner-2049-2017-326-29135.jpg" alt="City still 29135 · Open rail crossing"></a></div>
+    <div class="old">Phase 3.5<a href="phase-3.5-3450.jpg"><img src="phase-3.5-3450.jpg" alt="Phase 3.5 · Open rail crossing"></a></div>
+  </div>
+  <p>Layers of rail, industrial rooftops and far towers now separate in the open view. The skyline is quieter than the reference, with less distant light and more regular rooftop clusters. The camera retains its level horizon.</p>
+</section>
+<section>
+  <small>4,450 m</small>
+  <h2>Gateway approach</h2>
+  <div class="pair">
+    <div class="current">Phase 4<a href="phase-4-4450.jpg"><img src="phase-4-4450.jpg" alt="Phase 4 · Gateway approach"></a></div>
+    <div class="ref">Midnight Holographic Air Taxi<a href="../../visuals%20ref/mock/Midnight%20Holographic%20Air%20Taxi-1.png"><img src="../../visuals%20ref/mock/Midnight%20Holographic%20Air%20Taxi-1.png" alt="Midnight Holographic Air Taxi · Gateway approach"></a></div>
+    <div class="old">Phase 3.5<a href="phase-3.5-4450.jpg"><img src="phase-3.5-4450.jpg" alt="Phase 3.5 · Gateway approach"></a></div>
+  </div>
+  <p>Fine rain crosses the dark foreground and the two far spans fade separately. The distant silhouette approaches the reference in depth. The light stays blue-grey and amber. The commercial projections and coloured spill belong to later phases.</p>
+</section>
+<section>
+  <small>810 m · fixed camera</small>
+  <h2>Searchlight sweep</h2>
+  <div class="pair">
+    <div>0 seconds<a href="phase-4-810.jpg"><img src="phase-4-810.jpg" alt="Beam falling toward the left tower"></a></div>
+    <div>7.5 seconds<a href="phase-4-sweep.jpg"><img src="phase-4-sweep.jpg" alt="Beam moving toward the central crossing"></a></div>
+  </div>
+  <p>Both views use the same camera location. The second capture is 960 × 540. The light moves through the rain while the architecture stays fixed.</p>
+</section>
+<footer>
+  <p>Additional captures &nbsp; <a href="phase-4-270.jpg">Steam at 270 m</a> · <a href="phase-4-mobile.jpg">Portrait</a> · <a href="phase-4-play-60.jpg">Automatic travel</a> · <a href="phase-4-480000.jpg">480 km</a></p>
+</footer>
+</main>
+</html>

@@ -2,18 +2,27 @@
 
 Fly an A380 from North Bay to Cape Meridian by typing ATC transmissions and responding to cockpit prompts. The draft includes a full flight, 60-second cruise practice, and a landing approach with a timed flare.
 
-Open `index.html` in a desktop browser with WebGL 2. Start typing the highlighted passage to fly. Use Backspace to correct an error, Enter to confirm a cockpit command, and Escape to pause. The speaker button enables radio, engine and weather audio. All game assets are bundled for offline play.
+Open `index.html` in a browser with WebGL 2 and choose **Flight** or **Afterlight**. The selector uses stills captured from the two local scenes. Each experience opens its own page and has a Home link.
+
+Choose **Flight** for the typing game. Start typing the highlighted passage to fly. Use Backspace to correct an error, Enter to confirm a cockpit command, and Escape to pause. The speaker button enables radio, engine and weather audio. All game assets are bundled for offline play.
 
 After the flight, close the report to see the final frame, or select Replay to watch and scrub through the ending.
 
+Choose **Afterlight** for an independent 3D environment preview. The camera automatically travels through a seeded city. Use Pause to hold a view and Resume to continue. Reduced-motion preferences start the preview paused.
+
 ## Development
 
-The game uses plain JavaScript and a bundled Three.js renderer. Run the flight and audio checks with Node.js.
+The game uses plain JavaScript and a bundled Three.js renderer. Run the flight, audio and six-hour simulated Afterlight checks with Node.js.
 
 ```sh
 node tests/test-route.cjs
 node tests/test-approach.cjs
 node tests/test-communications.cjs
+node tests/test-afterlight.cjs
 ```
+
+For repeatable Afterlight previews, open `afterlight.html?seed=658&speed=24&fov=46&debug`. Speed is nominal metres per second. FOV is vertical degrees and defaults to 70 in portrait and 46 in landscape. With `debug` present, pause and use `afterlight.seek(480)` in the browser console to inspect the first join. Use `afterlight.stats()` for renderer counts and route position. See [world progress](WORLD_PROGRESS.md) for validation and limitations.
+
+Afterlight defaults to `quality=high`. Append `&quality=medium` or `&quality=low` to the debug URL to reduce pixel density, shadow resolution and rain count. `rain` (0–2), `mist` (0.5–1.5) and `glow` (0–1.5) scale streak brightness, fog density and fixture halos. Each defaults to 1. Pause freezes the weather and the route. For a fixed view and weather time in seconds, use `afterlight.seek(810, 7.5)`. Omitting the time resets it to zero. [Review the Phase 5 renders](docs/validation/phase-5-review.html). In debug previews, add `&displays=0` to compare the city without active displays or their illumination.
 
 See the [living design notes](docs/AVIATION_TYPING_GAME.md) for gameplay decisions and playtest notes. Font and renderer licenses are in `assets/`.

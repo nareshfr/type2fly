@@ -1,6 +1,6 @@
 # Type2Fly — Living Design Notes
 
-**Status** — [Type2Fly](../index.html) opens in Full flight. Fly from North Bay to Cape Meridian in about 3 minutes 52 seconds at target pace. Cruise and Landing are still available as separate practice modes. The editable game lives in `~/Desktop/Type2Fly/`. Open `index.html` to play offline. Select the speaker before typing to hear the initial clearance, warnings and landing callouts.
+**Status** — [Type2Fly](../flight.html) opens in Full flight. Fly from North Bay to Cape Meridian in about 3 minutes 52 seconds at target pace. Cruise and Landing are still available as separate practice modes. The editable game lives in `~/Desktop/Type2Fly/`. Open `index.html` to play offline. Select the speaker before typing to hear the initial clearance, warnings and landing callouts.
 
 **Use this file when resuming work.** Read the current direction and next milestone first. Update this file when a design decision changes, a milestone ships, or a playtest answers an open question. Record new decisions and their reasons in the change log. Keep untested ideas under open questions.
 

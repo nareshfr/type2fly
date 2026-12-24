@@ -1,0 +1,172 @@
+'use strict';
+
+(() => {
+  const T = THREE;
+  const canvas = document.querySelector('#city');
+  const pause = document.querySelector('#preview-pause');
+  const params = new URLSearchParams(location.search);
+  function setting(name, fallback, min, max) {
+    const value = Number(params.get(name));
+    return params.get(name) && Number.isFinite(value) ? T.MathUtils.clamp(value, min, max) : fallback;
+  }
+  const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
+  const speed = setting('speed', 24, 1, 120);
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+  } catch {
+    document.querySelector('#renderer-error').hidden = false;
+    return;
+  }
+
+  const scene = new T.Scene();
+  const horizon = AfterlightWorld.horizon;
+  const camera = new T.PerspectiveCamera(46, 1, 2, horizon + 50);
+  const shapes = afterlightShapes(T);
+  const viewport = new T.Vector3();
+  const quality = Object.hasOwn(Midnight.presets, params.get('quality')) ? params.get('quality') : 'high';
+  const weather = Midnight.create(T, renderer, scene, viewport, quality, seed);
+  weather.uniforms.strengths.value.set(
+    setting('rain', 1, 0, 2), setting('mist', 1, .5, 1.5), setting('glow', 1, 0, 1.5)
+  );
+  const { concrete, lights } = afterlightMaterials(T, weather);
+
+  const displaysEnabled = params.get('displays') !== '0';
+  const installations = afterlightInstallations(T, weather, draw);
+
+  function allocate() {
+    const group = new T.Group();
+    group.batches = {};
+    for (const [kind, capacity] of Object.entries(cityCapacity)) {
+      const material = kind === 'light' || kind === 'ring' ? lights : concrete;
+      const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
+      mesh.castShadow = material === concrete;
+      group.batches[kind] = mesh;
+      mesh.setColorAt(0, tint);
+      group.add(mesh);
+    }
+    group.lamps = [];
+    group.effects = [];
+    installations.allocate(group);
+    scene.add(group);
+    return group;
+  }
+  const matrix = new T.Matrix4(), pitch = new T.Matrix4(), size = new T.Vector3(), tint = new T.Color();
+  function rebuild(group, path, random, section) {
+    const batches = Object.values(group.batches);
+    for (const mesh of batches) mesh.count = 0;
+    group.lamps.length = group.effects.length = 0;
+    installations.reset(group);
+    function effect(type, x, y, d, size) {
+      group.effects.push({ type, x, y, d, size });
+    }
+    buildAfterlightCity(path, random, (kind, x, y, d, w, h, depth, color, yaw = 0, tilt = 0) => {
+      const mesh = group.batches[kind];
+      if (mesh.count >= mesh.instanceMatrix.count) throw Error('Afterlight instance capacity exceeded');
+      matrix.makeRotationY(yaw);
+      if (tilt) matrix.multiply(pitch.makeRotationZ(tilt));
+      matrix.scale(size.set(w, h, depth)).setPosition(x, y, -d);
+      mesh.setMatrixAt(mesh.count, matrix);
+      mesh.setColorAt(mesh.count, tint.setHex(color));
+      if (kind === 'ring') group.apron = { x, y, d };
+      if (kind === 'light') {
+        const beacon = color === 0xe65d3a || color === 0xe55839;
+        const radius = h < .5 && w > 2 ? 26 : Math.min(16, 6+Math.max(h,w,depth)*1.4);
+        effect(beacon ? 'beacon' : 'halo', x, y, d, radius);
+      }
+      mesh.count++;
+    }, (x, y, d) => group.lamps.push({ x, y, d }), section, effect,
+      (name, ...placement) => installations.place(group, name, ...placement));
+    for (const mesh of batches) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }
+  const world = AfterlightWorld.create(seed, allocate, rebuild);
+  let elapsed = 0;
+  const preference = matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = preference.matches;
+  let frame = 0;
+  let previous;
+  // The shared ground and high towers give the instance batches very
+  // large bounding spheres. Cull whole 480 m slabs in route space first.
+  function visibleSections() {
+    camera.updateMatrix();
+    const m = camera.matrix.elements;
+    const halfHeight = Math.tan(camera.fov * Math.PI / 360);
+    // Largest +Z component across all four perspective corner rays.
+    const rear = -m[10] + halfHeight * (Math.abs(m[2]) * camera.aspect + Math.abs(m[6]));
+    for (const { data } of world.slots) {
+      const start = camera.position.z - data.position.z;
+      const end = start + AfterlightWorld.length;
+      data.visible = start < horizon && end > (rear > 0 ? -horizon : 0);
+      // Draw near architecture first so opaque walls can hide distant detail.
+      data.renderOrder = 1 + Math.abs(start + AfterlightWorld.length / 2) / AfterlightWorld.length;
+    }
+  }
+  function draw() {
+    const here = world.point(0), gaze = world.point(100);
+    camera.position.set(here.x, here.y, -world.offset);
+    camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
+    visibleSections();
+    weather.update(world, camera, elapsed);
+    installations.update(world, camera, elapsed, displaysEnabled);
+    renderer.render(scene, camera);
+  }
+  function resize() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, weather.ratio));
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    viewport.set(canvas.width, canvas.height, 1);
+    camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    camera.fov = setting('fov', camera.aspect < 1 ? 70 : 46, 32, 85);
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  function tick(now) {
+    if (previous !== undefined) {
+      const dt = Math.min((now - previous) / 1000, .1);
+      elapsed += dt;
+      world.advance(dt, speed);
+    }
+    previous = now;
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+  function updatePlayback() {
+    cancelAnimationFrame(frame);
+    previous = undefined;
+    pause.textContent = paused ? 'Resume' : 'Pause';
+    if (!paused && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+
+  if (params.has('debug')) {
+    window.afterlight = {
+      seek(distance, seconds = 0) {
+        if (!Number.isFinite(seconds) || seconds < 0) throw RangeError('Invalid weather time');
+        if (!Number.isFinite(distance) || distance < 0 || distance > Number.MAX_SAFE_INTEGER) throw RangeError('Invalid preview distance');
+        elapsed = seconds;
+        world.seek(distance);
+        draw();
+      },
+      stats() {
+        const { memory, render, programs } = renderer.info;
+        return { seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
+          builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls, triangles: render.triangles };
+      }
+    };
+  }
+  pause.hidden = false;
+  pause.addEventListener('click', () => {
+    paused = !paused;
+    updatePlayback();
+  });
+  preference.addEventListener('change', event => {
+    paused = event.matches;
+    updatePlayback();
+  });
+  document.addEventListener('visibilitychange', updatePlayback);
+  window.addEventListener('resize', resize);
+  resize();
+  updatePlayback();
+})();

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midnight District · Architectural review</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 1640px; padding: 3vw; background: #0f171e; color: #dbe5ea; font: 16px/1.55 system-ui, sans-serif }
+  h1, h2 { line-height: 1.12; font-weight: 550; margin: .45em 0 }
+  h1 { font-size: clamp(2rem,5vw,4.2rem); letter-spacing: -.045em }
+  p { max-width: 86ch; color: #b6c7d2 }
+  a, small { color: #f0c895; text-underline-offset: .2em }
+  small { text-transform: uppercase; letter-spacing: .14em }
+  nav { display: flex; align-items: center; gap: .65em; background: #0f171e; position: sticky; top: 0; padding: 1em 0; border-bottom: 1px solid #40515c; flex-wrap: wrap }
+  label, input { cursor: pointer; accent-color: #e5af6b }
+  nav a { margin-left: auto }
+  section { padding: 2em 0; border-bottom: 1px solid #40515c }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1em }
+  img { display: block; width: 100%; margin: .45em 0 }
+  .old, body:has(#old:checked) .ref { display: none }
+  body:has(#old:checked) .old { display: block }
+  @media(max-width: 740px) { .pair { grid-template-columns: 1fr } nav a { display: none } }
+</style>
+<header>
+  <small>Afterlight &nbsp; / &nbsp; Phase 3.5</small>
+  <h1>Midnight District</h1>
+  <p>Architectural review along seed 658. Each new frame comes from the running WebGL preview at 1280 × 760 with a 46° vertical field of view. Switch to Phase 3 to compare the exact same camera positions. Select any image to inspect it at full size.</p>
+</header>
+<nav aria-label="Comparison image">
+  Compare with
+  <label><input type="radio" name="pair" checked> Reference</label>
+  <label><input type="radio" name="pair" id="old"> Phase 3</label>
+  <a href="../../afterlight.html">Open Afterlight ↗</a>
+</nav>
+<main>
+<section>
+  <small>0 m</small>
+  <h2>Station apron</h2>
+  <div class="pair">
+    <div class="current">Phase 3.5<a href="phase-3.5-0.jpg"><img src="phase-3.5-0.jpg" alt="Phase 3.5 · Station apron"></a></div>
+    <div class="ref">Midnight air taxi over neo-city<a href="../../visuals%20ref/mock/Midnight%20air%20taxi%20over%20neo-city-2.png"><img src="../../visuals%20ref/mock/Midnight%20air%20taxi%20over%20neo-city-2.png" alt="Midnight air taxi over neo-city · Station apron"></a></div>
+    <div class="old">Phase 3<a href="phase-3-baseline-0.jpg"><img src="phase-3-baseline-0.jpg" alt="Phase 3 · Station apron"></a></div>
+  </div>
+  <p>The sloping foreground wall, illuminated circular apron and viaduct now frame a long view across the lower city. The reference has a wider pool of light on the deck, a deeper shadow under the overhang and a less regular facade. The preview still reads as dry metal.</p>
+</section>
+<section>
+  <small>990 m</small>
+  <h2>Below the suspended hall</h2>
+  <div class="pair">
+    <div class="current">Phase 3.5<a href="phase-3.5-990.jpg"><img src="phase-3.5-990.jpg" alt="Phase 3.5 · Below the suspended hall"></a></div>
+    <div class="ref">Art Dept 14<a href="../../visuals%20ref/Blade%20Runner%20Art%20Dept%2014.jpg"><img src="../../visuals%20ref/Blade%20Runner%20Art%20Dept%2014.jpg" alt="Art Dept 14 · Below the suspended hall"></a></div>
+    <div class="old">Phase 3<a href="phase-3-roofs.jpg"><img src="phase-3-roofs.jpg" alt="Phase 3 · Below the suspended hall"></a></div>
+  </div>
+  <p>The underside girders overhead frame a cable crossing and two links between the towers beyond. The reference gives more of the image to a single heavy span. The slimmer deck here leaves the next skyline visible through the piers.</p>
+</section>
+<section>
+  <small>1,440 m</small>
+  <h2>Transfer towers</h2>
+  <div class="pair">
+    <div class="current">Phase 3.5<a href="phase-3.5-1440.jpg"><img src="phase-3.5-1440.jpg" alt="Phase 3.5 · Transfer towers"></a></div>
+    <div class="ref">City still 29033<a href="../../visuals%20ref/blade-runner-2049-2017-326-29033.jpg"><img src="../../visuals%20ref/blade-runner-2049-2017-326-29033.jpg" alt="City still 29033 · Transfer towers"></a></div>
+    <div class="old">Phase 3<a href="phase-3-baseline-1440.jpg"><img src="phase-3-baseline-1440.jpg" alt="Phase 3 · Transfer towers"></a></div>
+  </div>
+  <p>The stepped crown across the channel and the split pair at left replace a second station. The reference isolates one overhanging silhouette more strongly. The competing spires and repeated vertical window bands still draw the eye away from the crown.</p>
+</section>
+<section>
+  <small>3,450 m</small>
+  <h2>Open rail crossing</h2>
+  <div class="pair">
+    <div class="current">Phase 3.5<a href="phase-3.5-3450.jpg"><img src="phase-3.5-3450.jpg" alt="Phase 3.5 · Open rail crossing"></a></div>
+    <div class="ref">City still 29135<a href="../../visuals%20ref/blade-runner-2049-2017-326-29135.jpg"><img src="../../visuals%20ref/blade-runner-2049-2017-326-29135.jpg" alt="City still 29135 · Open rail crossing"></a></div>
+    <div class="old">Phase 3<a href="phase-3-bridges.jpg"><img src="phase-3-bridges.jpg" alt="Phase 3 · Open rail crossing"></a></div>
+  </div>
+  <p>Low roofs and a diagonal transit line let the skyline recede in layers. The camera stays level. The aerial still has a much denser carpet of small lights and greater variation in the silhouettes at the horizon. Some rooftop shapes recur here.</p>
+</section>
+<section>
+  <small>4,450 m</small>
+  <h2>Gateway approach</h2>
+  <div class="pair">
+    <div class="current">Phase 3.5<a href="phase-3.5-4450.jpg"><img src="phase-3.5-4450.jpg" alt="Phase 3.5 · Gateway approach"></a></div>
+    <div class="ref">Midnight Holographic Air Taxi<a href="../../visuals%20ref/mock/Midnight%20Holographic%20Air%20Taxi-1.png"><img src="../../visuals%20ref/mock/Midnight%20Holographic%20Air%20Taxi-1.png" alt="Midnight Holographic Air Taxi · Gateway approach"></a></div>
+    <div class="old">Phase 3<a href="phase-3-baseline-4450.jpg"><img src="phase-3-baseline-4450.jpg" alt="Phase 3 · Gateway approach"></a></div>
+  </div>
+  <p>The foreground cables, gaps through the towers and stacked spans provide three distinct scales. The reference has a stronger diagonal sweep and softer light around the supports. This comparison covers the architecture only. Holograms, traffic and weather are outside this review.</p>
+</section>
+</main>
+</html>

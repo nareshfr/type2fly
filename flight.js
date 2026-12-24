@@ -441,7 +441,7 @@ window.addEventListener('keydown',event=>{
     return;
   }
   if(modal.open)return;
-  if(event.key==='Enter'&&commandActive()&&event.target.tagName!=='BUTTON'){
+  if(event.key==='Enter'&&commandActive()&&!['BUTTON','A'].includes(event.target.tagName)){
     event.preventDefault();
     if(state.quick){
       if(!event.repeat&&!state.commandError&&state.command===state.quick.word)finishCheck(true);
@@ -475,7 +475,7 @@ function autoPause(){
     playbackUI();
   }
 }
-$('sky').addEventListener('click',event=>{if(phase!=='end'&&!event.target.closest('button,#lens'))focusGame();});
+$('sky').addEventListener('click',event=>{if(phase!=='end'&&!event.target.closest('button,a,#lens'))focusGame();});
 paces.forEach(button=>button.addEventListener('click',()=>{
   if(phase!=='ready')return;
   target=Number(button.dataset.pace);
