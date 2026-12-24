@@ -138,10 +138,11 @@ function buildHolographicExpansion({ section, path, mass, box, lit, display, tow
     const width = wide ? 242 : 138;
     const height = wide ? 117 : 53;
     const x = edge(side)+side*(width*.5+range(53,76));
-    const center = y+(wide ? 45 : 6);
+    const center = y+(wide ? 78 : 6);
     // The luminous frieze is recessed into a cantilevered exchange.
-    mass('shaft',x,base,center-30,d+42,width*.78,156,glass);
-    mass('flare',x,center-74,center-56,d+28,width+17,83,steel);
+    // The podium must end behind the screen even at its widest floor.
+    mass('shaft',x,base,center-30,d+74,width*.78,138,glass);
+    mass('flare',x,center-74,center-56,d+46,width+17,83,steel);
     box(x,center,d+6,width+12,height+10,19,steel);
     box(x,center+height*.5+7,d,width+26,4,30,trim);
     for (const option of [-1,1]) {

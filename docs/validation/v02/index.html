@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterlight v0.2 · Chase camera review</title>
+<style>
+  * { box-sizing: border-box }
+  body { color:#e5e9ff; background:#080d19; font:16px/1.55 system-ui; margin:3% auto; padding:0 4%; max-width:1470px }
+  h1 { font:normal clamp(2rem,5vw,4rem) Georgia; margin:.2em 0 }
+  p { max-width:82ch; color:#b4c0d8 }
+  a { color:#afdaff }
+  nav { display:flex; gap:.5rem; margin:1.5rem 0 1rem; flex-wrap:wrap }
+  button { font:inherit; background:transparent; color:inherit; padding:.45em .85em; cursor:pointer; border:1px solid #354261 }
+  button[aria-pressed=true] { background:#ccdafa; color:#111a32 }
+  figure { margin:0 }
+  #pair { position:relative; overflow:hidden; background:#000; aspect-ratio:16 / 9; --split:35% }
+  img { display:block; width:100% }
+  #before { position:absolute; inset:0; clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+  #pair::after { position:absolute; content:""; top:0; bottom:0; left:var(--split); width:2px; background:#fff9 }
+  label { display:flex; align-items:center; justify-content:space-between; gap:1em; margin-top:1em; font-size:.9rem }
+  input { flex:1; accent-color:#edb3e5; cursor:ew-resize; min-width:30px }
+  figcaption { margin:.7rem 0; color:#ccdafa }
+</style>
+<a href="../../../index.html">Type2Fly</a> &nbsp; / &nbsp; <a href="../../../afterlight.html?mode=play">Start Afterlight</a>
+<h1>Afterlight v0.2</h1>
+<p>Move the divider to compare the accepted build on the left with v0.2 on the right. Select a location to inspect the same section in both builds.</p>
+<nav aria-label="Comparison views"></nav>
+<figure>
+  <div id="pair">
+    <img id="after" alt="Afterlight v0.2 gameplay">
+    <img id="before" alt="Accepted gameplay at commit 73ca83b">
+  </div>
+  <label>73ca83b <input type="range" min="0" max="100" value="35" aria-label="Share of previous build visible"> v0.2</label>
+  <figcaption aria-live="polite"></figcaption>
+</figure>
+<p>Chrome gameplay captures at 1280 × 720, seed 658. The comparison uses the same key cadence, controlled frame steps and route seeks, with the weather clock at eight seconds. The distance readout updates on the next simulation step. The camera framing and field of view change between builds.</p>
+<p><a href="live.jpg">Uninterrupted typing capture</a> · <a href="timings.csv">Frame pacing and renderer counts</a> · <a href="../../../WORLD_PROGRESS.md">Validation notes</a></p>
+<script>
+const views = [
+  ['Departure',0,'A wet concourse between Pelagia and Vesper.'],
+  ['Interchange',520,'The suspended station appears beyond the near service deck.'],
+  ['Halcyon',1450,'The archive faces a circular exchange across the channel.'],
+  ['Chorus',3200,'The maintenance gallery gives way to a violet projection.'],
+  ['Umbra',4010,'An eclipse wraps around the relay above the lower transit line.'],
+  ['Nacre',4780,'Heat exchangers and steam along the opposite bank.'],
+  ['Low preset',140,'The opening court at the reduced rendering resolution.','low'],
+  ['Low preset',3200,'Chorus at the reduced rendering resolution.','low']
+];
+const range=document.querySelector('input');
+range.oninput=()=>document.querySelector('#pair').style.setProperty('--split',range.value+'%');
+for (const [title,d,note,preset='high'] of views) {
+  const button=document.createElement('button');
+  button.textContent=title+' · '+d+' m';
+  button.onclick=()=>{
+    for(const item of document.querySelectorAll('button')) item.setAttribute('aria-pressed',String(item===button));
+    for(const version of ['after','before']) document.getElementById(version).src=version+'-'+preset+'-'+d+'.jpg';
+    document.querySelector('figcaption').textContent=title+' · '+d+' m · '+preset+' quality. '+note;
+  };
+  document.querySelector('nav').append(button);
+}
+document.querySelector('button').click();
+</script>
+</html>

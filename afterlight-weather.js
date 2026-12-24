@@ -29,6 +29,10 @@ const Midnight = (() => {
     const lamps = Array.from({ length: 3 }, () => new T.Vector3());
     const beam = new T.Vector3();
     const uniforms = {
+      velocity: { value: 0 },
+      canopies: { value: [new T.Vector3(),new T.Vector3()] },
+      spans: { value: new Float32Array(2) },
+      chaseView: { value: 0 },
       district: { value: 0 }, districtHue: { value: 0 },
       dust: { value: 0 }, dustFront: { value: -5000 },
       roseMap: { value: null }, tideMap: { value: null }, nacreMap: { value: null },
@@ -52,7 +56,32 @@ const Midnight = (() => {
       uniform highp sampler2DShadow keyMap;
       uniform mat4 keyMatrix;
       uniform vec3 pools[3], viewport, beam, apron, strengths;
-      uniform float clock, origin, beamPower, district, districtHue, dust, dustFront;
+      uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
+      uniform float velocity, spans[2];
+      uniform vec3 canopies[2];
+      // Each strip represents a bank of downlights spaced at 26 m.
+      // Resolve the nearest lit bay analytically, including unlit gaps.
+      vec3 bayLight(vec3 p, float gleam) {
+        vec3 glow=vec3(0.);
+        for(int i=0;i<2;i++){
+          float span=spans[i];
+          if(span==0.) continue;
+          vec3 delta=canopies[i]-p;
+          float bay=floor(delta.z/26.);
+          if(bay<0. || bay*26.>=abs(span) || mod(bay,3.)==1.) continue;
+          delta.z-=(bay+.5)*26.;
+          float h=delta.y;
+          float along=abs(delta.z);
+          float r=length(vec2(delta.x,max(along-4.,0.)));
+          float beam=exp(-r/(2.3+.19*max(h,0.))-.045*abs(h));
+          beam*=smoothstep(-4.,1.,h)*(1.-smoothstep(25.,35.,h));
+          float stripe=exp(-abs(delta.x)*.26-abs(delta.z)*.31-abs(h-26.)*.8);
+          vec3 hue=span>0. ? vec3(1.,.48,.19) : vec3(.36,.74,1.);
+          float fade=1.-smoothstep(310.,410.,cameraPosition.z-canopies[i].z);
+          glow+=hue*(beam*.96+stripe*gleam)*(1.-smoothstep(8.,13.,along))*fade;
+        }
+        return glow;
+      }
       uniform vec3 signAxes[3];
       uniform int signCount;
       uniform vec3 signLocations[3], signColors[3];
@@ -104,8 +133,8 @@ const Midnight = (() => {
       // along Z close over 64 sections so the fog cannot jump at a rebase.
       float cloud(vec3 p) {
         vec2 uv = vec2(p.x-.16*p.y+clock*3.,p.z+1.24*p.y);
-        float coarse = texture2D(grain,uv/30720.).r;
-        float fine = texture2D(grain,uv/7680.+vec2(0.,clock/960.)).g;
+        float coarse = textureLod(grain,uv/30720.,.83).r;
+        float fine = textureLod(grain,uv/7680.+vec2(0.,clock/960.),.67).g;
         return coarse*.7 + fine*.3;
       }
       vec3 amberSky(vec3 direction, float disk) {
@@ -129,8 +158,8 @@ const Midnight = (() => {
         float overcast=cloud(p);
         float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
         vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
-        vec3 lilac=mix(vec3(.238,.252,.432),vec3(.035,.08,.192),altitude);
-        lilac+=vec3(.22,.11,.18)*glow+vec3(.17,.15,.23)*(overcast-.5);
+        vec3 lilac=mix(vec3(.29,.32,.52),vec3(.017,.045,.124),altitude);
+        lilac+=vec3(.25,.122,.225)*glow+vec3(.125,.11,.18)*(overcast-.5);
         lilac+=districtHue*vec3(.062,-.017,-.013);
         sky=mix(sky,lilac,district);
         return (sky+glow*vec3(.117,.173,.19))*(.913+.163*overcast);
@@ -157,12 +186,12 @@ const Midnight = (() => {
           vec3 delta=signLocations[i]-cameraPosition;
           float closest=clamp(dot(delta,ray),0.,depth);
           vec3 offset=delta-closest*ray;
-          float r=signRadii[i]*.62;
+          float r=signRadii[i]*.78;
           offset.y*=1.-.32*district;
           float path=signFalloff(offset,r)*smoothstep(3.,r,closest);
           float fogDensity=.55+.45*cloud(stable(cameraPosition)+closest*ray);
           float veil=exp(-4.7*dot(offset,offset)/(r*r))*smoothstep(0.,80.,closest);
-          result+=signColors[i]*(path*.24+district*.136*veil)*fogDensity;
+          result+=signColors[i]*(path*.28+district*.155*veil)*fogDensity;
         }
         return result;
       }
@@ -180,19 +209,24 @@ const Midnight = (() => {
         float clouds=cloud(middle);
         float well=1.-smoothstep(-185.,64.,endPoint.y+100.*(clouds-.5));
         float ceiling=smoothstep(165.,455.,endPoint.y+135.*(clouds-.5));
-        float bank=exp(-abs(middle.y+30.+140.*(clouds-.5))*.016);
+        float bank=exp(-abs(middle.y+53.+158.*(clouds-.5))*.021);
         float optical=d*(.00091+.00087*well+.00079*bank+.00155*ceiling);
         optical*=strengths.y*(.83+.33*clouds);
         vec3 sky=skyColor(ray);
         vec3 mist=mix(vec3(.14,.198,.223),sky,.49+.44*ceiling-.29*well);
         mist+=vec3(.049,.053,.049)*bank;
-        vec3 vapor=mix(vec3(.084,.13,.235),sky,.54+.42*ceiling-.22*well);
+        vec3 vapor=mix(vec3(.042,.096,.192),sky,.48+.48*ceiling-.26*well);
         vapor+=vec3(.104,.082,.128)*bank;
         // Broken pool of low fog in the open projection court.
         float pool=exp(-abs(endPoint.y+14.+87.*(clouds-.5))*.013);
-        vapor+=vec3(.115,.143,.159)*pool;
+        vapor+=vec3(.094,.124,.164)*pool;
+        // Separate the skyline into a darker vertical layer and a silver
+        // cloud shelf behind it. Avoid whitening all near surfaces.
+        float shelf=exp(-abs(ray.y-.04+clouds*.06)*6.);
+        vapor+=vec3(.115,.116,.175)*shelf*smoothstep(405.,1250.,d);
+        vapor*=.76+.24*smoothstep(120.,680.,d);
         mist=mix(mist,vapor,district);
-        optical*=1.+district*(.035+.28*bank+.46*pool);
+        optical*=1.+district*(-.17+.21*bank+.28*pool);
         float amber=amberAlong(ray,d);
         if(amber>0.) {
           vec3 dustSky=amberSky(ray,0.);
@@ -215,7 +249,9 @@ const Midnight = (() => {
       vertexShader: `
         varying vec3 sight;
         void main(){
-          sight=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
+          // Match the off-axis projection used to clear the HUD in short windows.
+          vec2 ndc=position.xy+projectionMatrix[2].xy;
+          sight=vec3(ndc.x/projectionMatrix[0][0],ndc.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
           gl_Position=vec4(position.xy,1.,1.);
         }`,
       fragmentShader: atmosphere + `
@@ -293,13 +329,17 @@ const Midnight = (() => {
         fade*=1.-smoothstep(.39,.5,max(abs(r.x/size.x),abs(r.y/size.y)));
         vec3 pos=cameraPosition+r;
         float l=(closeDrop ? 1.23 : 2.14)*(.65+seed.y*.63);
-        pos+=vec3(-.053,1.,0.)*corner.y*l;
+        // The upper end is older than the lower end. Project the
+        // exposure along the camera tangent to streak past the shoulders.
+        float sweep=velocity*(closeDrop?.024:.012);
+        pos+=vec3(-.053,1.,0.)*l*corner.y;
+        pos-=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)*sweep*corner.y;
         vec4 view=viewMatrix*vec4(pos,1.);
         float width=max(.014,-view.z*2.8/(viewport.y*projectionMatrix[1][1]));
         view.x+=corner.x*width;
         gl_Position=projectionMatrix*view;
         coord=corner*2.;
-        vec3 light=vec3(.49,.65,.71)*(.12+.88*visibleSky(pos));
+        vec3 light=vec3(.49,.65,.71)*(.12+.88*visibleSky(pos))+bayLight(pos,0.)*2.;
         if(pools[0].y>-1000.) for(int i=0;i<3;i++) {
           vec3 v=pools[i]-pos;
           light+=vec3(2.6,1.42,.67)*345./(345.+dot(v,v))*(1.-smoothstep(265.,345.,cameraPosition.z-pools[i].z));
@@ -386,8 +426,10 @@ const Midnight = (() => {
         vec4 p=viewMatrix*vec4(src,1.);
         float size=instanceMatrix[0][0];
         bool red=instanceMatrix[1][1]<0.;
+        bool cold=instanceMatrix[1][1]>1.5;
         float fade=1.-smoothstep(200.,1200.,length(p.xyz));
         power=red ? vec3(1.,.105,.024)*beacon(src) : vec3(1.,.51,.17);
+        if(cold) power=vec3(.38,.75,1.);
         power*=strengths.z*fade*(1.-amberAt(src))*(size>16. ? .82 : .4);
         coord=position.xy*2.;
         p.z+=min(1.6,size*.12);
@@ -414,6 +456,8 @@ const Midnight = (() => {
       rain.visible = uniforms.dust.value < 1;
       uniforms.beamPower.value = 0;
       glow.count = steam.count = 0;
+      let strips=0;
+      uniforms.spans.value.fill(0);
       for (const p of lamps) p.set(0,-5000,0);
       for (const { data } of world.slots) {
         const z = data.position.z, start = camera.position.z-z;
@@ -423,6 +467,13 @@ const Midnight = (() => {
           data.lamps.forEach((p,i) => lamps[i].set(p.x,p.y,z-p.d));
         }
         for (const p of data.effects) {
+          if (p.type === 'canopy') {
+            if(start+p.d<410 && start+p.d+Math.abs(p.size)>-60 && strips<2){
+              uniforms.canopies.value[strips].set(p.x,p.y,z-p.d);
+              uniforms.spans.value[strips++]=p.size;
+            }
+            continue;
+          }
           if (p.type === 'beam') {
             const distance = start+p.d;
             const strength = (1-T.MathUtils.smoothstep(distance,330,710))*T.MathUtils.smoothstep(distance,-65,85);
@@ -433,7 +484,7 @@ const Midnight = (() => {
             continue;
           }
           const mesh = p.type === 'steam' ? steam : glow;
-          m.makeScale(p.size,p.type === 'beacon' ? -1 : 1,1).setPosition(p.x,p.y,z-p.d);
+          m.makeScale(p.size,p.type === 'beacon' ? -1 : p.type === 'cold' ? 2 : 1,1).setPosition(p.x,p.y,z-p.d);
           mesh.setMatrixAt(mesh.count++, m);
         }
       }

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = ['afterlight-world', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber'].map(name =>
+const source = ['afterlight-world', 'afterlight-infrastructure', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber'].map(name =>
   fs.readFileSync(__dirname + '/../' + name + '.js', 'utf8')).join('\n');
 const [World, build, capacity, district, expansion, climate, route, amber, amberConfig] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute,buildAmberExpanse,AmberExpanse]');
 // Exercise the real shared meshes. The clearance proof below relies on
@@ -21,6 +21,38 @@ for (const [name, geometry] of Object.entries(shapes)) {
     assert.ok(Math.abs(n - 1) < 1e-5, name + ' invalid normal');
   }
 }
+// Chase model is rigid. Input changes existing exhaust transforms, with
+// the nozzle ends pinned in local space even at full thrust.
+const vehicle = vm.runInNewContext(
+  fs.readFileSync(__dirname + '/../assets/three.js', 'utf8') + '\n' +
+  fs.readFileSync(__dirname + '/../afterlight-vehicle.js', 'utf8') +
+  '\ncreateAfterlightVehicle(THREE,{ uniforms: {clock:{value:0},strengths:{}}, atmosphere:"" })', { console });
+const hull = vehicle.children.filter(mesh => !mesh.material.transparent);
+assert.equal(hull.length, 1);
+const attributes = hull[0].geometry.attributes;
+assert.equal(attributes.finish.count, attributes.position.count);
+assert.ok(attributes.position.array.every(Number.isFinite));
+assert.ok(attributes.normal.array.every(Number.isFinite));
+const jets = vehicle.children.filter(mesh => mesh.position.x && Math.abs(mesh.position.x)>1.5);
+assert.equal(jets.length, 2);
+const resources = vehicle.children.map(mesh => [mesh.geometry,mesh.material]);
+let lastLength = 0;
+for (const speed of [0, 15, 36, 59]) {
+  vehicle.setThrust(speed);
+  for (const jet of jets) {
+    assert.ok(jet.scale.y > lastLength);
+    assert.ok(Math.abs(jet.position.y + jet.scale.y * Math.cos(jet.rotation.x)/2 + .55)<1e-6);
+    assert.ok(Math.abs(jet.position.z + jet.scale.y * Math.sin(jet.rotation.x)/2 - 3.015)<1e-6);
+  }
+  lastLength = jets[0].scale.y;
+}
+assert.equal(vehicle.children.length, resources.length);
+vehicle.children.forEach((mesh,i)=>{
+  assert.equal(mesh.geometry,resources[i][0]);
+  assert.equal(mesh.material,resources[i][1]);
+});
+console.log('Chase mesh and anchored propulsion passed');
+
 const L = World.length;
 const allocate = () => ({ position: {} });
 const close = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b);
@@ -51,7 +83,8 @@ function inspect(group, path, random, id, opening = null, extended = null, deser
     checked++;
   }, (...lamp) => lamps.push(lamp), id, (type, x, y, d, size) => {
     assert.ok(Number.isFinite(x) && Number.isFinite(y) && d >= 0 && d <= L);
-    assert.ok(type === 'beam' || (type === 'steam' && size > 0));
+    if (type === 'canopy') assert.ok(Math.abs(size)%26===0 && d+Math.abs(size)<=L);
+    else assert.ok(type === 'beam' || (type === 'steam' && size > 0));
     effects.push([type, x, y, d, size]);
   }, (name, x, y, d, w, h, yaw) => {
     if (opening && (id===0 || id===1)) {
@@ -72,8 +105,9 @@ function inspect(group, path, random, id, opening = null, extended = null, deser
       // Enclose the animated ribbon vertices as well as the anchored lenses
       // and curved image. Meridian's outer torus has radius .444 before scale.
       const plane = name==='halcyon' || name==='lacuna';
-      const radius = plane ? .002 : w*.57;
-      const across = plane ? w/2 : w*.58;
+      const radius = plane ? .002 : name==='umbra' ? w*.5 : w*.57;
+      // Umbra wraps a cylinder of radius w/2, including after yaw.
+      const across = plane || name==='umbra' ? w/2 : w*.58;
       assert.ok(d-radius>=0 && d+radius<=L, name+' section bounds');
       const { left,right } = path.envelope(d-radius,d+radius);
       assert.ok(x+across<left-30 || x-across>right+30, name+' clearance');
@@ -93,6 +127,13 @@ function inspect(group, path, random, id, opening = null, extended = null, deser
   } else assert.ok(displays.length <= 1);
   const authored = { 1: 'aureline', 2: 'concourse', 4: 'verdant', 6: 'orrery' };
   if (authored[id] && !(opening && id===1) && !(extended && route[id])) assert.equal(displays[0]?.[0], authored[id]);
+  // The backing of a conventional display must stay behind the art.
+  for (const [name,x,,d,w] of displays) {
+    if (name!=='halcyon' && name!=='lacuna') continue;
+    const podium = blocks.find(([kind,u,,,width])=>kind==='shaft' && u===x && width===w*.78);
+    assert.ok(podium && podium[3]-podium[6]/2>d, name+' screen intersects podium');
+  }
+  assert.ok(effects.filter(e=>e[0]==='canopy').length<=(id===0?2:1));
   assert.equal(effects.filter(e => e[0] === 'steam').length, counts.stack);
   assert.ok(effects.filter(e => e[0] === 'beam').length <= 1);
   if (id === 2) assert.ok(effects.some(e => e[0] === 'beam'), 'transit hall searchlight');
@@ -127,7 +168,7 @@ for(let i=0;i<200;i++) {
 console.log('Holographic opening and replay passed');
 
 const expanded = (...args) => inspect(...args,district,expansion);
-const landmarks = ['halcyon','chorus','nacre','meridian','lacuna'];
+const landmarks = ['halcyon','chorus','umbra','nacre','meridian','lacuna'];
 for(let i=0;i<200;i++) {
   const seed=(i*334711)>>>0;
   const installations = [];
