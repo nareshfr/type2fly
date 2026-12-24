@@ -2,8 +2,8 @@
 
 // Shared by the renderer and the offline clearance / capacity checks.
 const cityCapacity = {
-  box: 680, taper: 96, pyramid: 32, flare: 32, fin: 48,
-  citadel: 24, shaft: 32, stack: 12, drum: 112, pipe: 32, light: 256, ring: 2, sand: 1
+  fitting: 256, relay: 1, box: 800, taper: 128, pyramid: 32, flare: 32, fin: 64,
+  citadel: 24, shaft: 40, stack: 12, drum: 144, pipe: 32, light: 320, ring: 2, sand: 1
 };
 
 // X points across the route, d increases along it. Yaw turns a span in
@@ -407,7 +407,7 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
         box(u, y+6, d, w*.61, 12, 42, iron);
       }
       const mid = here.x+side*range(296,462);
-      const roof = here.y+range(-146,138) - (basin ? 146 : 0);
+      const roof = here.y+range(-146,138) - (basin || (expansion && section===4 && side===-1) ? 146 : 0);
       const profile = pick(['taper','fin','shaft']), width = range(76,149);
       mass(profile, mid, base, roof, d, width, 78, pick(stone), side < 0 ? Math.PI : 0);
       const center = profile === 'fin' ? mid+side*.23*width : mid;
@@ -437,8 +437,15 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
 
   const assembly = district && (section === 0 || section === 1) ? district :
     expansion && holographicRoute[section] ? expansion : null;
+  function infrastructure() {
+    if (section >= 0) buildAfterlightInfrastructure({
+      path, section, mass, block, box, lit, mast, range, pick, effect, display,
+      beat: expansion && holographicRoute[section]
+    });
+  }
   if (assembly) {
     assembly({ section, path, mass, box, lit, display, tower, crossing, mast, range, pick });
+    infrastructure();
     box(0, base-5, length/2, 4200, 10, length, steel);
     return;
   }
@@ -555,5 +562,6 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
       for (const k of [-1,1]) lit(x+k*w*.21, top-88, d-47, 6, 2.3, 1.2, 0xa98a69);
     }
   }
+  infrastructure();
   box(0, base-5, length/2, 4200, 10, length, steel);
 }

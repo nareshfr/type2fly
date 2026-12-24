@@ -19,7 +19,9 @@ function buildAmberExpanse({ section, path, block, mass, box, tower, range, pick
     const center = (a+b)/2;
     const span = b-a;
     const top = -66;
-    box(x,top-6,center,54,12,span,rust);
+    // Keep the supporting slab below the wearing course. Coplanar top
+    // faces fought for depth when the floating origin shifted at a join.
+    box(x,top-6.15,center,54,11.7,span,rust);
     box(x,top-.45,center,51,.9,span,mortar);
     for(const side of [-1,1]) {
       box(x+side*26,top+1.2,center,1.4,2.4,span,stone);

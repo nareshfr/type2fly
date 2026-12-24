@@ -7,6 +7,7 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     pelagia: [.09,.73,.95,362],
     veil: [.74,.23,.68,311],
     halcyon: [.13,.69,.94,386],
+    umbra: [.97,.43,.24,318],
     chorus: [.61,.27,.9,393],
     nacre: [1.0,.23,.57,405],
     meridian: [.16,.58,.84,406],
@@ -98,6 +99,30 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     copy(ctx,'ATMOSPHERIC ARCHIVE',54,407,'600 19px monospace','#add7e9','3px');
     ctx.fillRect(53,433,296,1);
   });
+  const umbra = holographic && plate(null,1536,384,ctx=>{
+    ctx.fillStyle='#100e1b';
+    ctx.fillRect(0,0,1536,384);
+    const halo=ctx.createRadialGradient(469,196,122,469,196,452);
+    halo.addColorStop(0,'#fff1c5');
+    halo.addColorStop(.03,'#ff9466');
+    halo.addColorStop(.17,'#d75049');
+    halo.addColorStop(.55,'#522137');
+    halo.addColorStop(1,'#100e1b');
+    ctx.fillStyle=halo;
+    ctx.fillRect(0,0,982,384);
+    for(let i=0;i<92;i++){
+      ctx.beginPath();
+      ctx.arc(469,196,130+i*4.1,.01*i,Math.PI*1.04+.03*i);
+      ctx.strokeStyle='rgba(255,209,169,.22)';
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(462,192,122,0,Math.PI*2);
+    ctx.fillStyle='#110d1b';
+    ctx.fill();
+    copy(ctx,'UMBRA',704,208,'110px Georgia','#ffe7c9','21px');
+    copy(ctx,'S L E E P    A R C H I V E',724,269,'26px monospace','#ffaf8b','4px');
+  });
   const lacuna = holographic && plate(null,1024,384,ctx=>{
     ctx.fillStyle='#0d182b';
     ctx.fillRect(0,0,1024,384);
@@ -149,6 +174,7 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     });
   }
 
+  const curvedBand = new T.CylinderGeometry(.5,.5,1,72,1,true,-1.38,2.76);
   const plateGeometry = new T.PlaneGeometry(1, 1);
   const materials = {
     aureline: panel(aureline, true),
@@ -157,6 +183,7 @@ function afterlightInstallations(T, weather, onReady, holographic) {
   };
 
   if (holographic) {
+    materials.umbra = panel(umbra,true);
     materials.halcyon = panel(halcyon,true);
     materials.lacuna = panel(lacuna,false);
   }
@@ -250,9 +277,10 @@ function afterlightInstallations(T, weather, onReady, holographic) {
       group.projectionCone.visible = true;
     } else {
       const mesh = group.panel;
+      mesh.geometry = name==='umbra' ? curvedBand : plateGeometry;
       mesh.material = materials[name];
       mesh.position.set(x,y,-d);
-      mesh.scale.set(width,height,1);
+      mesh.scale.set(width,height,name==='umbra'?width:1);
       mesh.rotation.y = yaw;
       mesh.visible = true;
     }

@@ -45,7 +45,7 @@
     for (const [kind, capacity] of Object.entries(cityCapacity)) {
       const material = kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
-      mesh.castShadow = material === concrete;
+      mesh.castShadow = material === concrete && kind !== 'fitting';
       group.batches[kind] = mesh;
       mesh.setColorAt(0, tint);
       group.add(mesh);
@@ -77,7 +77,7 @@
       if (kind === 'light') {
         const beacon = color === 0xe65d3a || color === 0xe55839;
         const radius = h < .5 && w > 2 ? 26 : Math.min(16, 6+Math.max(h,w,depth)*1.4);
-        effect(beacon ? 'beacon' : 'halo', x, y, d, radius);
+        effect(beacon ? 'beacon' : tint.b > tint.r ? 'cold' : 'halo', x, y, d, radius);
       }
       mesh.count++;
     }, (x, y, d) => group.lamps.push({ x, y, d }), section, effect,
@@ -98,12 +98,11 @@
   let paused = playing || preference.matches;
   const pilot = playing ? createAfterlightPlay(createAfterlightVehicle(T,weather),()=>{
     elapsed=0;
-    cameraLift=0;
-    bank=0;
+    cameraLift=bank=followSpeed=drift=0;
     world.seek(0);
   }, hold=>{paused=hold;pause.hidden=hold;updatePlayback();},draw) : null;
   if(pilot)scene.add(pilot.craft);
-  let cameraLift=0, bank=0, baseFov=46;
+  let cameraLift=0, bank=0, followSpeed=0, drift=0, baseFov=46;
   let frame = 0;
   let previous;
   // The shared ground and high towers give the instance batches very
@@ -118,6 +117,8 @@
       const start = camera.position.z - data.position.z;
       const end = start + AfterlightWorld.length;
       data.visible = start < horizon && end > (rear > 0 ? -horizon : 0);
+      // Handrails, ties and louvres share a small near-detail batch.
+      data.batches.fitting.visible = start < (quality === 'low' ? 560 : 940);
       // Draw near architecture first so opaque walls can hide distant detail.
       data.renderOrder = 1 + Math.abs(start + AfterlightWorld.length / 2) / AfterlightWorld.length;
     }
@@ -127,13 +128,18 @@
     camera.position.set(here.x, here.y, -world.offset);
     camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
     if(pilot){
-      const nose=world.point(15), ahead=world.point(25);
-      pilot.craft.setThrust(pilot.speed());
-      pilot.craft.position.set(nose.x,nose.y+pilot.lift()-3.65+.17*Math.sin(elapsed*2),-world.offset-15);
-      pilot.craft.rotation.set((ahead.y-nose.y)*.059, -Math.atan2(ahead.x-nose.x,10),bank);
+      const speed=pilot.speed(), drive=followSpeed/60;
+      const lead=15.8+drive*.86, nose=world.point(lead), ahead=world.point(lead+10);
+      const surge=(speed-followSpeed)/60;
+      weather.uniforms.velocity.value=speed;
+      pilot.craft.setThrust(speed);
+      pilot.craft.position.set(nose.x,nose.y+pilot.lift()-4.22+.105*Math.sin(elapsed*2),-world.offset-lead);
+      pilot.craft.rotation.set(Math.atan2(ahead.y-nose.y,10)*.82+.029*Math.sin(elapsed*.83)-surge*.21,
+        -Math.atan2(ahead.x-nose.x,10),bank,'YXZ');
       camera.position.y+=cameraLift;
+      camera.position.x+=drift;
       camera.lookAt(gaze.x,gaze.y+cameraLift-6,-world.offset-100);
-      camera.fov=baseFov+Math.min(5,pilot.speed()*.10);
+      camera.fov=baseFov+4.6*drive;
       camera.updateProjectionMatrix();
     }
     visibleSections();
@@ -157,6 +163,14 @@
     viewport.set(canvas.width, canvas.height, 1);
     camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     baseFov = setting('fov', camera.aspect < 1 ? 70 : 46, 32, 85);
+    // On short landscape windows the fixed-height typing strip would
+    // obscure the nacelles. Shift the projection, keeping the same tangent.
+    if (playing) {
+      const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+      const shift = T.MathUtils.clamp(130 - h*.21, 0, h*.2);
+      if (shift) camera.setViewOffset(w, h, 0, shift, w, h);
+      else if (camera.view?.enabled) camera.clearViewOffset();
+    }
     camera.fov=baseFov;
     camera.updateProjectionMatrix();
     draw();
@@ -168,9 +182,12 @@
       const velocity=pilot ? pilot.update(dt,world.distance) : speed;
       if(!paused)world.advance(dt,velocity);
       if(pilot){
-        cameraLift+=(pilot.lift()*.76-cameraLift)*(1-Math.exp(-dt*2.0));
+        // Follow only relative offsets so rebasing at a slab boundary is instantaneous.
+        followSpeed+=(velocity-followSpeed)*(1-Math.exp(-dt*2.1));
+        cameraLift+=(pilot.lift()*.82-cameraLift)*(1-Math.exp(-dt*2.0));
         const curvature=world.point(32).x-2*world.point(16).x+world.point(0).x;
-        const target=T.MathUtils.clamp(-curvature*.38,-.28,.28);
+        const target=T.MathUtils.clamp(-curvature*(.16+followSpeed*.006),-.27,.27);
+        drift+=(bank*4.6-drift)*(1-Math.exp(-dt*1.75));
         bank+=(target-bank)*(1-Math.exp(-dt*3.7));
       }
     }

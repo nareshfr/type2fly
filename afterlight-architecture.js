@@ -43,7 +43,8 @@ function afterlightShapes(T) {
   }
   const cube = new T.BoxGeometry(1, 1, 1);
   return {
-    box: cube, light: cube,
+    box: cube, light: cube, fitting: cube,
+    relay: loft([[0,.86],[.5,.66],[.69,.46],[.78,.46],[.84,.69],[.98,.82],[1,.9]],false,true),
     sand: new T.PlaneGeometry(1,1,96,18).rotateX(-Math.PI/2),
     taper: loft([[0, 1], [1, .72]]),
     pyramid: loft([[0, 1], [1, .38]]),
@@ -132,7 +133,7 @@ function afterlightMaterials(T, weather) {
       float width = axis.x>axis.z ? extent.z : extent.x;
       vec2 pixel = fwidth(uv);
       float detail = 1.-smoothstep(.1,1.5,max(pixel.x,pixel.y));
-      float key = floor(extent.y) + floor(extent.x)*1.71;
+      float key = floor(extent.y) + floor(extent.x)*1.71 + floor(extent.z)*.37;
       // Material families share the batch. Precast, cladding and bare
       // oxidised steel use separate panel pitches, stains and wetness.
       float cladding=step(.59,hash(vec2(key,3.)));
@@ -175,6 +176,13 @@ function afterlightMaterials(T, weather) {
       float edgeSeal=max(joint.x,joint.y)*detail;
       float underside=max(0.,-n.y);
       pigment*=1.-chaseView*(.17*edgeSeal+.19*underside+.13*(1.-foot));
+      // Stained formwork and folded steel catch light on opposite lips.
+      vec2 panelCoord=fract(grid+.5);
+      float lip=(panelCoord.x<.5?1.:-1.)*exp(-dist.x*3.);
+      float runnel=exp(-dist.y*.83)*(.32+stain);
+      float seams=detail*(lip*.41-runnel*.68);
+      pigment*=1.+seams+.34*mottling+.27*stain;
+      float cavity=1.;
       vec3 emission = vec3(0.);
       if (!roof && width>16. && extent.y>25.) {
         float pitch = 9.6 + 3.2*mod(floor(key),3.);
@@ -195,16 +203,30 @@ function afterlightMaterials(T, weather) {
           activeBay *= step(.45,pattern);
           pigment *= 1.-.43*recess*duct*detail;
         }
-        pigment *= 1. + activeBay*(.36*bevel-.51*recess) * (.52+.48*detail);
+        cavity=1.-activeBay*recess*(.41+.28*detail);
+        pigment *= cavity+activeBay*.47*bevel*detail;
+        // Unitised glazing is broken by wide floor slabs, deep mechanical
+        // slots and a few long strips of lit offices. Filter the mullions
+        // as they recede to the scale of a pixel.
+        float belt=mod(uv.y+floor(key)*4.,56.);
+        float ledge=1.-smoothstep(.4,1.4+pixel.y,abs(belt-7.));
+        float slot=smoothstep(1.,2.,belt)*(1.-smoothstep(6.,7.,belt));
+        float mullion=smoothstep(.09,.16,abs(fract(uv.x*.5)-.5));
+        float band=step(.25,hash(vec2(key,7.)))*step(60.,extent.y);
+        pigment*=1.+band*(.52*ledge-.62*slot*(.53+.47*mullion));
+        float row=hash(vec2(floor(uv.x/31.),floor((uv.y+floor(key)*4.)/56.))+key);
+        float office=slot*band*step(.79,row)*(.33+.67*mullion);
+        vec3 officeLight=mix(vec3(.81,.44,.22),vec3(.22,.49,.78),step(.92,row));
         vec2 aaPane = clamp(.48*pixel/vec2(1.6,4.),.012,.44);
         vec2 pane = 1.-smoothstep(vec2(.38,.28)-aaPane,vec2(.38,.28)+aaPane,
           abs(fract(uv/vec2(1.6,4.)+.5)-.5));
         float glazing = pane.x*pane.y*recess*activeBay;
         pigment *= 1.-glazing*.42*detail;
         float habitable = step(48.,min(extent.x,extent.z))*step(86.,extent.y);
-        float lit = step(.819+.12*service,wing)*step(.39,room)*habitable;
+        float lit = step(.746+.134*service,wing)*step(.39,room)*habitable;
         emission = mix(vec3(1.,.62,.29),vec3(.6,.81,.92),step(.978,wing)) *
           lit*glazing*(.36+.64*room)*(1.-smoothstep(1.5,5.8,pixel.y));
+        emission+=officeLight*office*(.41+.38*room)*(.51+.49*detail);
         // Intermittent banks of floodlights at service floors. Keep
         // these aligned to a storey and fixed in local object space.
         float level = mod(uv.y + key*4.,112.);
@@ -261,12 +283,17 @@ function afterlightMaterials(T, weather) {
       }
       vec3 spill=signLight(world,n,reflection,wet);
       if(district>0.) {
-        pigment*=mix(vec3(1.),vec3(.51,.59,.92),district);
-        emission=mix(emission,emission.bgr*.74+emission*.17,district*.63);
-        spill*=1.+district*(stain*.73+water.y*.29+wear*.56);
+        pigment*=mix(vec3(1.),vec3(.51,.67,.99),district);
+        emission=mix(emission,emission.bgr*.72+emission*.14,district*.32);
+        spill*=cavity*max(.12,1.+district*(stain*.73+water.y*.29+wear*.56+seams));
+        spill+=bayLight(world,wet)*(.74+.67*water.x+.3*grit);
+        // Cool mirrored horizon on wet cladding. The light narrows into
+        // vertical glints on coarser aggregate and fades on dusty planes.
+        float reflectedSky=exp(-abs(reflection.y-.08)*5.);
+        pigment+=vec3(.065,.105,.18)*reflectedSky*edge*wet*visibility*cavity;
         if(n.y>.97 && world.y<cameraPosition.y && signCount>0) {
           vec3 mirror=reflectedArt(reflect(-eye,n),water);
-          spill+=mirror*district*(.38+.57*wet)*(.84+grit*.48+water.y*.38);
+          spill+=mirror*district*(.36+.50*wet)*(.84+grit*.48+water.y*.38);
         }
       }
       vec3 cityColor=pigment*(.57+.43*smoothstep(-234.,115.,world.y))+emission+spill*(.71+albedo);
