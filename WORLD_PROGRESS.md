@@ -2,7 +2,7 @@
 
 **Objective** — An independent, endlessly traversable environmental experience alongside the existing aviation game. The primary brief is [futuristic world version.md](futuristic%20world%20version.md). See [WORLD_DESIGN.md](WORLD_DESIGN.md) for the reference inventory and technical plan.
 
-**Current phase** — The user approved Phase 6.5 and its expansion of the Holographic District. The user retained the pink-blue atmosphere, holographic aesthetic and cinematic lighting as the visual benchmark. Afterlight opens in Holographic and blends into Midnight. The original brief remains the design reference.
+**Current phase** — The user approved Phase 7 and its Amber Expanse after Midnight. The user approved the Phase 6.5 Holographic District expansion and requested a GitHub push before Phase 7. The original brief remains the design reference.
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 | Visual slice | Holographic District opening | [Review and light comparison](docs/validation/holographic-review.html). User approved the visual direction |
 | After Phase 5 | Broader visual fidelity work | Paused pending direction |
 | 6.5 | Holographic District expansion and environmental variation | [Live captures and timings](docs/validation/phase-6.5-review.html). User approved |
-| 7 | Amber Expanse and urban-to-dust transition | Planned |
+| 7 | Amber Expanse and urban-to-dust transition | [Live captures and timings](docs/validation/phase-7-review.html). User approved |
 | 8A / 8B / 8C / 8D | White Silence / Flood Barrier / Industrial Wasteland / Outer Fields | Four separate planned subphases |
 | 9 | Continuous regional integration and pacing | Planned |
 | 10 | Profiling, extended traversal and visual polish | Planned |
@@ -136,6 +136,19 @@
 
 **Assessment** — The landing deck still sets the reference for reflected colour. Halcyon and Lacuna sit below the brightness of the main holograms. The basins, Chorus reveal and Nacre approach have visibly different rhythms. Some tower profiles recur across basins, and portrait framing can clip installations on the edges. The major landmarks follow a fixed order across seeds. Timing was measured on one GPU and configuration.
 
+## Phase 7 — Amber Expanse
+
+- [x] Pushed the user-approved Holographic expansion to GitHub `main` in `f818cf0`.
+- [x] Re-read the brief and tracker. Reviewed the Amber Ruins mock, Art Dept 4 and 14, and the Midnight reference. The composition uses a narrow causeway, raised bridge remnants, open dunes, a dust-softened sun and separated silhouettes.
+- [x] Added `afterlight-amber.js` with a spatial sequence of thinning towers, windbreaks, elevated roads, a broken crossing, buried structures and two monumental silhouettes. Seeded dune basins and ruins continue indefinitely after the authored approach, using the existing section pool.
+- [x] Added a spatial dust front in `afterlight-weather.js`. Distant space warms first. Rain gives way to drifting grains as the camera crosses 11,640–13,200 m. Wet reflections and city lights fade while sandstone takes over. `afterlight-architecture.js` displaces a shared terrain grid with harmonics that close at the floating-origin wrap. `afterlight-city.js`, `afterlight.js` and `afterlight.html` integrate Amber on the main route and at the direct approach entry.
+- [x] All four Node suites and JavaScript syntax checks passed. Expanded `tests/test-afterlight.cjs` to check desert slab bounds, camera clearance and deterministic replay across 200 seeds. The original six-hour route simulation still passes.
+- [x] One uninterrupted default-speed Chrome run covered 3.49 km in 2 minutes 26 seconds, from 11.52 to 15.01 km on seed 658. Eight [live captures](docs/validation/phase-7-review.html) cover the rainy approach, amber front, raised road, dune basin and buried relay. On Apple M5 with ANGLE Metal at 1280 × 720 high, the seven [timing windows](docs/validation/phase-7-traversal.csv) showed a 16.7 ms median and 16.7–16.8 ms p95. The run used ten section slots throughout. Buffer counts warmed as new slabs and materials came into view.
+- [x] Sampled both sides of 22 boundaries at 400 × 225 and fixed weather time, including the coordinate wrap at 30.72 km. Worst mean per-pixel max-channel change was 0.074 out of 255 at the first dune slab. The basin returned pixel-identical output after a seek to 480 km and back. Checked the default Holographic entry, direct Midnight, the direct Amber approach, low and medium quality, and all eight gallery images.
+- [x] User approved Phase 7.
+
+**Assessment** — The main crossing uses the long perspective and flanking towers of the supplied causeway reference. The basin and sun separate the region from Midnight even in low quality. The reference has more architectural ornament and deeper foreground contrast. Procedural runs past the authored landmarks reuse some tower families. Dust scattering is approximated, and performance was measured on one GPU.
+
 ## Next gate
 
-Open [Afterlight](afterlight.html) or the [Phase 6.5 review gallery](docs/validation/phase-6.5-review.html). The user approved the expanded district and authorized Phase 7.
+Open the [Phase 7 gallery](docs/validation/phase-7-review.html) or start at the [Amber approach](afterlight.html?district=amber). The user approved Phase 7 and authorized Phase 8A.

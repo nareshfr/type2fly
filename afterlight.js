@@ -9,7 +9,9 @@
     const value = Number(params.get(name));
     return params.get(name) && Number.isFinite(value) ? T.MathUtils.clamp(value, min, max) : fallback;
   }
-  const holographic = params.get('district') !== 'midnight';
+  const entry = params.get('district');
+  const amberEnabled = entry !== 'midnight';
+  const holographic = entry !== 'midnight' && entry !== 'amber';
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
   const speed = setting('speed', 24, 1, 120);
   let renderer;
@@ -30,7 +32,7 @@
   weather.uniforms.strengths.value.set(
     setting('rain', 1, 0, 2), setting('mist', 1, .5, 1.5), setting('glow', 1, 0, 1.5)
   );
-  const { concrete, lights } = afterlightMaterials(T, weather);
+  const { concrete, lights, sand } = afterlightMaterials(T, weather);
 
   const displaysEnabled = params.get('displays') !== '0';
   const installations = afterlightInstallations(T, weather, draw, holographic);
@@ -39,7 +41,7 @@
     const group = new T.Group();
     group.batches = {};
     for (const [kind, capacity] of Object.entries(cityCapacity)) {
-      const material = kind === 'light' || kind === 'ring' ? lights : concrete;
+      const material = kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
       mesh.castShadow = material === concrete;
       group.batches[kind] = mesh;
@@ -79,7 +81,8 @@
     }, (x, y, d) => group.lamps.push({ x, y, d }), section, effect,
       (name, ...placement) => installations.place(group, name, ...placement),
       holographic ? buildHolographicDistrict : null,
-      holographic ? buildHolographicExpansion : null);
+      holographic ? buildHolographicExpansion : null,
+      amberEnabled ? buildAmberExpanse : null);
     for (const mesh of batches) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -87,6 +90,7 @@
     }
   }
   const world = AfterlightWorld.create(seed, allocate, rebuild);
+  if (entry === 'amber') world.seek(AmberExpanse.preview);
   let elapsed = 0;
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = preference.matches;
@@ -118,6 +122,11 @@
       weather.uniforms.district.value = climate.strength;
       weather.uniforms.districtHue.value = climate.hue;
     }
+    const { dustStart, dustEnd } = AmberExpanse;
+    weather.uniforms.dust.value = amberEnabled ? T.MathUtils.smoothstep(world.distance, dustStart, dustEnd) : 0;
+    weather.uniforms.dustFront.value = amberEnabled
+      ? T.MathUtils.clamp(world.distance-world.offset-dustStart,-5000,5000)
+      : -5000;
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
     renderer.render(scene, camera);
@@ -159,7 +168,7 @@
       },
       stats() {
         const { memory, render, programs } = renderer.info;
-        return { district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
+        return { dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
           builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls, triangles: render.triangles };
       }
     };

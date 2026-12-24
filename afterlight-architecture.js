@@ -44,6 +44,7 @@ function afterlightShapes(T) {
   const cube = new T.BoxGeometry(1, 1, 1);
   return {
     box: cube, light: cube,
+    sand: new T.PlaneGeometry(1,1,96,18).rotateX(-Math.PI/2),
     taper: loft([[0, 1], [1, .72]]),
     pyramid: loft([[0, 1], [1, .38]]),
     flare: loft([[0, .46], [1, 1]]),
@@ -145,7 +146,8 @@ function afterlightMaterials(T, weather) {
       // reflection and produces smaller, brighter patches at grazing angles.
       vec2 flow=roof ? vec2(clock*.013,clock*.009) : vec2(0.,clock*.003);
       vec2 water=texture2D(grain,uv*(roof?vec2(.004):vec2(.014,.001))+flow).gb-.5;
-      float wet=clamp(.35+.55*metal+stain*.7+water.y*.46,0.,1.);
+      float amber=amberAt(world);
+      float wet=clamp(.35+.55*metal+stain*.7+water.y*.46,0.,1.)*(1.-amber);
       float visibility=visibleSky(world+n*1.35);
       float skyLight=max(0.,dot(n,vec3(-.215,.977,0.)));
       float foot=smoothstep(0.,min(12.,extent.y*.25),extent.y*.5+panel.y);
@@ -263,7 +265,24 @@ function afterlightMaterials(T, weather) {
           spill+=mirror*district*(.38+.57*wet)*(.84+grit*.48+water.y*.38);
         }
       }
-      return pigment*(.57+.43*smoothstep(-234.,115.,world.y))+emission+spill*(.71+albedo);
+      vec3 cityColor=pigment*(.57+.43*smoothstep(-234.,115.,world.y))+emission+spill*(.71+albedo);
+      if(amber<=0.) return cityColor;
+      float sun=max(0.,dot(n,amberSun));
+      float occlusion=.51+.49*visibility;
+      float mineral=clamp(dot(albedo,vec3(.58,.30,.12)),.07,.66);
+      vec3 sandstone=vec3(.77,.414,.212)*(.19+1.18*mineral+wear*.56);
+      // Pale painted road markings and exposed asphalt retain different values
+      // beneath the same layer of wind-blown pigment.
+      if(roof && extent.y<1. && extent.z>4.) {
+        sandstone=mix(sandstone,vec3(.81,.61,.36),smoothstep(.50,.73,tint.r)*.78);
+      }
+      sandstone*=.39+.26*occlusion+.59*sun+.37*max(0.,n.y);
+      sandstone*=1.-.40*max(joint.x,joint.y)*detail;
+      float stratum=texture2D(grain,vec2(uv.x*.0019,uv.y*.028)).g;
+      sandstone*=.85+.27*stratum;
+      float deposits=exp(-abs(world.y+142.+44.*mottling)*.025);
+      sandstone=mix(sandstone,vec3(.49,.241,.105),deposits*.41);
+      return mix(cityColor,sandstone,amber);
     }`;
   function material(emissive) {
     const glow = `
@@ -279,12 +298,50 @@ function afterlightMaterials(T, weather) {
           float d=length(sight);
           vec3 ray=sight/d;
           vec3 color=${emissive ? 'fixture()' : 'facade(-ray)'};
-          color=aerial(color,ray,d)+shaft(ray,d)+installationMist(ray,d);
+          ${emissive ? 'color*=1.-amberAt(world);' : ''}
+          color=aerial(color,ray,d)+(shaft(ray,d)+installationMist(ray,d))*(1.-dust);
           gl_FragColor=vec4(graded(color,gl_FragCoord.xy/viewport.xy),1.);
         }`
     });
     mat.onBeforeRender = bindShadow;
     return mat;
   }
-  return { concrete: material(false), lights: material(true) };
+  const sand = new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      uniform float origin,dustFront;
+      varying vec3 ground;
+      void main(){
+        ground=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+        vec2 xy=vec2(ground.x,ground.z-origin);
+        // Integer harmonics close over the same 64-slab origin wrap as fog.
+        float cycle=xy.y*(6.28318530718/30720.);
+        float broad=sin(cycle*8.+xy.x*.0067+1.61*sin(cycle*6.));
+        float dunes=sin(cycle*47.-xy.x*.012+1.4*broad);
+        float ripples=sin(cycle*115.+xy.x*.032+1.3*dunes);
+        float rise=smoothstep(360.,1250.,dustFront-ground.z);
+        ground.y=-460.+rise*(303.+38.*broad+21.*dunes+7.*ripples);
+        gl_Position=projectionMatrix*viewMatrix*vec4(ground,1.);
+      }`,
+    fragmentShader: atmosphere + `
+      varying vec3 ground;
+      void main(){
+        vec3 pos=stable(ground);
+        vec3 normal=normalize(cross(dFdx(ground),dFdy(ground)));
+        float sun=max(.0,dot(normal,amberSun));
+        vec2 coords=vec2(pos.x+180.*sin(pos.z*(6.28318530718/30720.)),pos.z);
+        float seams=texture2D(grain,coords*vec2(.0012,1./3840.)).r;
+        float grit=texture2D(grain,coords*vec2(.013,1./480.)).g;
+        float ripple=sin(coords.y*(1536.*6.28318530718/30720.)-coords.x*.16+9.*seams);
+        float contour=.95+.06*ripple*(1.-smoothstep(.23,.89,fwidth(coords.x)*.16));
+        float drift=texture2D(grain,coords/7680.+vec2(-clock*.0018,.018)).r;
+        vec3 color=mix(vec3(.31,.128,.056),vec3(.66,.342,.157),sun*.68+seams*.23);
+        color*=contour*(.84+.27*grit+.17*drift);
+        vec3 delta=ground-cameraPosition;
+        float d=length(delta);
+        color=aerial(color,delta/d,d);
+        gl_FragColor=vec4(graded(color,gl_FragCoord.xy/viewport.xy),1.);
+      }`
+  });
+  return { concrete: material(false), lights: material(true), sand };
 }

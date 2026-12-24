@@ -30,6 +30,7 @@ const Midnight = (() => {
     const beam = new T.Vector3();
     const uniforms = {
       district: { value: 0 }, districtHue: { value: 0 },
+      dust: { value: 0 }, dustFront: { value: -5000 },
       roseMap: { value: null }, tideMap: { value: null }, nacreMap: { value: null },
       signArt: { value: new Float32Array(3) },
       signAxes: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
@@ -51,7 +52,7 @@ const Midnight = (() => {
       uniform highp sampler2DShadow keyMap;
       uniform mat4 keyMatrix;
       uniform vec3 pools[3], viewport, beam, apron, strengths;
-      uniform float clock, origin, beamPower, district, districtHue;
+      uniform float clock, origin, beamPower, district, districtHue, dust, dustFront;
       uniform vec3 signAxes[3];
       uniform int signCount;
       uniform vec3 signLocations[3], signColors[3];
@@ -88,6 +89,15 @@ const Midnight = (() => {
         return .18+.82*smoothstep(.79,.99,cos(clock*3.14+p.x*.15));
       }
       vec3 stable(vec3 p) { return vec3(p.x,p.y,p.z-origin); }
+      float amberAt(vec3 p) {
+        return smoothstep(0.,${AmberExpanse.dustEnd-AmberExpanse.dustStart}.,dustFront-p.z);
+      }
+      const vec3 amberSun=vec3(.238,.116,-.964);
+      float amberAlong(vec3 ray,float d) {
+        if(dustFront < -2200.) return 0.;
+        vec3 eye=cameraPosition;
+        return (amberAt(eye+ray*d*.18)+amberAt(eye+ray*d*.53)+amberAt(eye+ray*d*.86))/3.;
+      }
     `;
     const atmosphere = field + `
       // Read two drifting cloud scales along the view ray. All frequencies
@@ -98,6 +108,21 @@ const Midnight = (() => {
         float fine = texture2D(grain,uv/7680.+vec2(0.,clock/960.)).g;
         return coarse*.7 + fine*.3;
       }
+      vec3 amberSky(vec3 direction, float disk) {
+        float high=smoothstep(-.06,.52,direction.y);
+        vec3 samplePoint=stable(cameraPosition)+direction*1480.;
+        float angle=length(direction-amberSun);
+        float halo=exp(-angle*4.6);
+        float clouds=texture2D(grain,vec2(samplePoint.x*.47-samplePoint.y*.14,
+          samplePoint.z+2.1*samplePoint.y)/30720.+vec2(-clock*.00045,0.),1.15).r;
+        float shroud=smoothstep(.16,.84,clouds);
+        float ember=1.-smoothstep(.013,.029,angle);
+        vec3 air=mix(vec3(.69,.352,.135),vec3(.29,.115,.056),high);
+        float veil=.93+.16*shroud;
+        return air*veil+vec3(.44,.343,.171)*halo +
+          vec3(.25,.21,.143)*ember*disk*(.36+.27*clouds);
+      }
+
       vec3 skyColor(vec3 direction) {
         float altitude=smoothstep(-.12,.54,direction.y);
         vec3 p=stable(cameraPosition)+direction*1550.;
@@ -168,6 +193,19 @@ const Midnight = (() => {
         vapor+=vec3(.115,.143,.159)*pool;
         mist=mix(mist,vapor,district);
         optical*=1.+district*(.035+.28*bank+.46*pool);
+        float amber=amberAlong(ray,d);
+        if(amber>0.) {
+          vec3 dustSky=amberSky(ray,0.);
+          float low=1.-smoothstep(-175.,90.,middle.y+(clouds-.5)*102.);
+          float drift=texture2D(grain,vec2(middle.x-clock*9.+middle.y*.47,
+            middle.z+middle.y*3.)/15360.,.7).g;
+          float dustDepth=d*(.00081+.00083*low)*(.86+.28*drift);
+          vec3 dustColor=dustSky*mix(.82,1.,smoothstep(-240.,126.,middle.y+65.*(drift-.5)));
+          dustColor=mix(dustColor,dustSky,smoothstep(590.,1500.,d));
+          optical=mix(optical,dustDepth*strengths.y,amber);
+          mist=mix(mist,dustColor,amber);
+          sky=mix(sky,dustSky,amberAlong(ray,${AfterlightWorld.horizon}.));
+        }
         color=mix(color,mist,1.-exp(-optical));
         return mix(color,sky,smoothstep(${AfterlightWorld.horizon-650}.,${AfterlightWorld.horizon}.,d));
       }`;
@@ -184,7 +222,10 @@ const Midnight = (() => {
         varying vec3 sight;
         void main(){
           vec3 ray=normalize(sight);
-          gl_FragColor=vec4(graded(skyColor(ray)+shaft(ray,${AfterlightWorld.horizon}.)+installationMist(ray,${AfterlightWorld.horizon}.),gl_FragCoord.xy/viewport.xy),1.);
+          float amber=amberAlong(ray,${AfterlightWorld.horizon}.);
+          vec3 sky=skyColor(ray);
+          if(amber>0.) sky=mix(sky,amberSky(ray,1.),amber);
+          gl_FragColor=vec4(graded(sky+shaft(ray,${AfterlightWorld.horizon}.)+installationMist(ray,${AfterlightWorld.horizon}.),gl_FragCoord.xy/viewport.xy),1.);
         }`
     }));
     // Fill untouched pixels last to skip sky shading behind the city.
@@ -234,7 +275,7 @@ const Midnight = (() => {
     }
     fieldGeometry.setAttribute('position',new T.Float32BufferAttribute(seeds,3));
     fieldGeometry.setIndex(indices);
-    particles(settings.drops, `
+    const rain = particles(settings.drops, `
       varying vec2 coord;
       varying vec3 radiance;
       void main() {
@@ -271,7 +312,7 @@ const Midnight = (() => {
         for(int i=0;i<signCount;i++) {
           light+=(2.25+.7*district)*signColors[i]*signFalloff(signLocations[i]-pos,signRadii[i]);
         }
-        radiance=light*fade*strengths.x*(1.-.42*district)*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
+        radiance=light*fade*strengths.x*pow(1.-dust,1.65)*(1.-.42*district)*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
       }`, `
       varying vec2 coord;
       varying vec3 radiance;
@@ -279,6 +320,36 @@ const Midnight = (() => {
         float alpha=(1.-abs(coord.x))*(1.-coord.y*coord.y);
         gl_FragColor=vec4(radiance,alpha);
       }`, 30, true, fieldGeometry);
+    // Both weather effects reuse the same indexed seeds.
+    const dustField = particles(settings.drops, `
+      varying vec2 coord;
+      varying float opacity;
+      void main(){
+        vec2 corner=vec2(gl_VertexID & 1,(gl_VertexID >> 1) & 1)-.5;
+        bool closeGrain=position.x<.34;
+        vec3 size=closeGrain ? vec3(108.,55.,64.) : vec3(410.,182.,320.);
+        vec3 wind=vec3(10.+position.y*9.,.21+(position.z-.5)*2.,-4.7);
+        vec3 r=mod(position*size+clock*wind-stable(cameraPosition)+size*vec3(.5,.5,0.),size)
+          -size*vec3(.5,.5,1.);
+        float depth=-r.z/size.z;
+        float fade=smoothstep(.045,.19,depth)*(1.-smoothstep(.74,1.,depth));
+        fade*=1.-smoothstep(.38,.5,max(abs(r.x/size.x),abs(r.y/size.y)));
+        float gust=.53+.47*sin(clock*.43+position.z*26.+r.y*.025);
+        vec4 view=viewMatrix*vec4(cameraPosition+r,1.);
+        float width=max(.028,-view.z*2.9/(viewport.y*projectionMatrix[1][1]));
+        view.xy+=corner*vec2(width*(1.7+position.z*2.0),width*.73);
+        gl_Position=projectionMatrix*view;
+        coord=corner*2.;
+        opacity=fade*dust*gust*(closeGrain?.066:.040);
+      }`, `
+      varying vec2 coord;
+      varying float opacity;
+      void main(){
+        float alpha=exp(-3.5*dot(coord,coord))*opacity;
+        gl_FragColor=vec4(.92,.60,.32,alpha);
+      }`, 31, false, fieldGeometry);
+    dustField.visible = false;
+
     const steam = particles(5*cityCapacity.stack, `
       varying vec2 coord;
       varying float strength, phase;
@@ -288,7 +359,7 @@ const Midnight = (() => {
         vec4 p=viewMatrix*vec4(src,1.);
         coord=uv;
         phase=src.x*.036;
-        strength=.49*(1.-smoothstep(420.,1200.,length(p.xyz)));
+        strength=.49*(1.-amberAt(src))*(1.-smoothstep(420.,1200.,length(p.xyz)));
         p.xy+=vec2(position.x*w*2.9+uv.y*w*.68,uv.y*w*2.7);
         gl_Position=projectionMatrix*p;
       }`, `
@@ -317,7 +388,7 @@ const Midnight = (() => {
         bool red=instanceMatrix[1][1]<0.;
         float fade=1.-smoothstep(200.,1200.,length(p.xyz));
         power=red ? vec3(1.,.105,.024)*beacon(src) : vec3(1.,.51,.17);
-        power*=strengths.z*fade*(size>16. ? .82 : .4);
+        power*=strengths.z*fade*(1.-amberAt(src))*(size>16. ? .82 : .4);
         coord=position.xy*2.;
         p.z+=min(1.6,size*.12);
         p.xy+=position.xy*(size+max(0.,-p.z)*.019);
@@ -339,6 +410,8 @@ const Midnight = (() => {
       }
       uniforms.origin.value = (world.distance-world.offset)%30720;
       uniforms.clock.value = seconds;
+      dustField.visible = uniforms.dust.value > 0;
+      rain.visible = uniforms.dust.value < 1;
       uniforms.beamPower.value = 0;
       glow.count = steam.count = 0;
       for (const p of lamps) p.set(0,-5000,0);

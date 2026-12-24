@@ -3,12 +3,12 @@
 // Shared by the renderer and the offline clearance / capacity checks.
 const cityCapacity = {
   box: 680, taper: 96, pyramid: 32, flare: 32, fin: 48,
-  citadel: 24, shaft: 32, stack: 12, drum: 112, pipe: 32, light: 256, ring: 2
+  citadel: 24, shaft: 32, stack: 12, drum: 112, pipe: 32, light: 256, ring: 2, sand: 1
 };
 
 // X points across the route, d increases along it. Yaw turns a span in
 // plan and tilt inclines a beam in the span's vertical plane.
-function buildAfterlightCity(path, random, block, lamp, section, effect = () => {}, display = () => {}, district = null, expansion = null) {
+function buildAfterlightCity(path, random, block, lamp, section, effect = () => {}, display = () => {}, district = null, expansion = null, desert = null) {
   const base = -460, length = AfterlightWorld.length;
   const steel = 0x1d2830, rim = 0x586772, iron = 0x38434a, recess = 0x101921;
   const stone = [0x394852, 0x303b44, 0x48545c, 0x263642, 0x3b4952, 0x504e4a];
@@ -420,6 +420,11 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
         mass('taper', far+side*43, base, peak*.61, d-10, 60, 54, steel);
       }
     }
+  }
+
+  if (desert && section >= AmberExpanse.firstSection) {
+    desert({ section, path, block, mass, box, tower, range, pick });
+    return;
   }
 
   const openness = path.sample(length/2).openness;

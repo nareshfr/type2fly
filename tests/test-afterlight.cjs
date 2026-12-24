@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = ['afterlight-world', 'afterlight-city', 'afterlight-district', 'afterlight-expansion'].map(name =>
+const source = ['afterlight-world', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber'].map(name =>
   fs.readFileSync(__dirname + '/../' + name + '.js', 'utf8')).join('\n');
-const [World, build, capacity, district, expansion, climate, route] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute]');
+const [World, build, capacity, district, expansion, climate, route, amber, amberConfig] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute,buildAmberExpanse,AmberExpanse]');
 // Exercise the real shared meshes. The clearance proof below relies on
 // every vertex, including overhangs and sloping faces, fitting a unit box.
 const shapes = vm.runInNewContext(
@@ -27,7 +27,7 @@ const close = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) < tolerance,
 const cos = a => Math.abs(Math.cos(a)), sin = a => Math.abs(Math.sin(a));
 const maxima = Object.fromEntries(Object.keys(capacity).map(k => [k, 0]));
 let checked = 0;
-function inspect(group, path, random, id, opening = null, extended = null) {
+function inspect(group, path, random, id, opening = null, extended = null, desert = null) {
   const blocks = [], lamps = [], effects = [], displays = [];
   const counts = Object.fromEntries(Object.keys(capacity).map(k => [k, 0]));
   build(path, random, (kind, x, y, d, width, height, length, color, yaw = 0, tilt = 0) => {
@@ -87,7 +87,7 @@ function inspect(group, path, random, id, opening = null, extended = null) {
     const w2 = w/2*cos(yaw);
     assert.ok(x+w2<left-30 || x-w2>right+30 || y+h/2<low-30 || y-h/2>high+30);
     displays.push([name, x, y, d, w, h, yaw]);
-  }, opening, extended);
+  }, opening, extended, desert);
   if (opening && (id===0 || id===1)) {
     assert.deepEqual(displays.map(d => d[0]), id===0 ? ['vesper','pelagia'] : ['veil']);
   } else assert.ok(displays.length <= 1);
@@ -152,6 +152,26 @@ for(let d=1;d<=9020;d++){
   assert.ok(Math.abs(climate(d).hue-climate(d-1).hue)<.003);
 }
 console.log('Phase 6.5 landmark clearance, replay and climate passed across 200 seeds');
+
+const desert = (...args) => inspect(...args,district,expansion,amber);
+for(let i=0;i<200;i++){
+  const seed=(i*334711)>>>0;
+  const route=World.create(seed,allocate,desert);
+  route.seek(28*L);
+  route.seek(38*L);
+  for(const slot of route.slots) {
+    assert.ok(slot.id>=amberConfig.firstSection);
+    assert.equal(slot.data.blocks.filter(block=>block[0]==='sand').length,1);
+    assert.equal(slot.data.displays.length,0);
+  }
+}
+const desertWorld=World.create(658,allocate,desert);
+desertWorld.seek(31*L);
+const ruins=snapshot(desertWorld);
+desertWorld.seek(480000);
+desertWorld.seek(31*L);
+assert.equal(snapshot(desertWorld),ruins);
+console.log('Amber transition, ruins and clearance passed across 200 seeds');
 const world = World.create(658, allocate, inspect);
 const original = snapshot(world);
 const pool = world.slots.map(slot => slot.data);
