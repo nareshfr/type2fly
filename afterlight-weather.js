@@ -244,7 +244,13 @@ const Midnight = (() => {
           float low=1.-smoothstep(-175.,90.,middle.y+(clouds-.5)*102.);
           float drift=texture2D(grain,vec2(middle.x-clock*9.+middle.y*.47,
             middle.z+middle.y*3.)/15360.,.7).g;
-          float dustDepth=d*(.00081+.00083*low)*(.86+.28*drift);
+          float belt=exp(-abs(endPoint.y+118.+57.*(drift-.5))*.023);
+          // Sheared sheets of fine dust travel across the lowest ruins.
+          vec2 wind=vec2(endPoint.x-12.*clock,endPoint.z+5.*endPoint.y);
+          float gust=texture2D(grain,wind/vec2(24576.,3840.)).r;
+          float sheet=exp(-abs(endPoint.y+102.+(drift-.5)*64.)*.034);
+          float dustDepth=d*(.00067+.00072*low)*(.65+.61*drift+.18*clouds);
+          dustDepth+=(belt*.31*(.38+.98*drift)+sheet*.41*gust)*smoothstep(75.,490.,d);
           vec3 dustColor=dustSky*mix(.82,1.,smoothstep(-240.,126.,middle.y+65.*(drift-.5)));
           dustColor=mix(dustColor,dustSky,smoothstep(590.,1500.,d));
           optical=mix(optical,dustDepth*strengths.y,amber);

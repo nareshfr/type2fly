@@ -215,7 +215,14 @@ for(let i=0;i<200;i++){
   const seed=(i*334711)>>>0;
   const route=World.create(seed,allocate,desert);
   route.seek(28*L);
+  const masks=()=>route.slots.filter(slot=>slot.data.blocks.some(b=>b[0]==='mask'));
+  assert.deepEqual(masks().map(slot=>slot.id),[32]);
+  assert.ok(route.slots.find(slot=>slot.id===28).data.blocks.some(b=>b[0]==='breach'));
   route.seek(38*L);
+  assert.equal(masks().length,0);
+  route.seek(48*L);
+  assert.deepEqual(masks().map(slot=>slot.id),[53]);
+  route.seek(58*L);
   for(const slot of route.slots) {
     assert.ok(slot.id>=amberConfig.firstSection);
     assert.equal(slot.data.blocks.filter(block=>block[0]==='sand').length,1);

@@ -34,7 +34,7 @@
   weather.uniforms.strengths.value.set(
     setting('rain', 1, 0, 2), setting('mist', 1, .5, 1.5), setting('glow', 1, 0, 1.5)
   );
-  const { concrete, lights, sand } = afterlightMaterials(T, weather);
+  const { concrete, lights, sand, carving } = afterlightMaterials(T, weather);
 
   const displaysEnabled = params.get('displays') !== '0';
   const installations = afterlightInstallations(T, weather, draw, holographic);
@@ -43,9 +43,9 @@
     const group = new T.Group();
     group.batches = {};
     for (const [kind, capacity] of Object.entries(cityCapacity)) {
-      const material = kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
+      const material = kind === 'mask' ? carving : kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
-      mesh.castShadow = material === concrete && kind !== 'fitting';
+      mesh.castShadow = material === carving || (material === concrete && kind !== 'fitting');
       group.batches[kind] = mesh;
       mesh.setColorAt(0, tint);
       group.add(mesh);
@@ -62,6 +62,7 @@
     for (const mesh of batches) mesh.count = 0;
     group.lamps.length = group.effects.length = 0;
     installations.reset(group);
+    let driftAnchor=false;
     function effect(type, x, y, d, size) {
       group.effects.push({ type, x, y, d, size });
     }
@@ -72,7 +73,14 @@
       if (tilt) matrix.multiply(pitch.makeRotationZ(tilt));
       matrix.scale(size.set(w, h, depth)).setPosition(x, y, -d);
       mesh.setMatrixAt(mesh.count, matrix);
-      mesh.setColorAt(mesh.count, tint.setHex(color));
+      if(kind==='sand')mesh.setColorAt(0,tint.setRGB(0,0,0));
+      else mesh.setColorAt(mesh.count,tint.setHex(color));
+      // The Amber generator emits terrain first. First major collapse
+      // anchors a drift, with priority given to the carved landmark.
+      if(kind==='mask' || (kind==='breach' && !driftAnchor)){
+        group.batches.sand.setColorAt(0,tint.setRGB(x,d,kind==='mask'?1:.75));
+        driftAnchor=true;
+      }
       if (kind === 'ring') group.apron = { x, y, d };
       if (kind === 'light') {
         const beacon = color === 0xe65d3a || color === 0xe55839;

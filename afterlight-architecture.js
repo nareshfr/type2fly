@@ -1,5 +1,78 @@
 'use strict';
 
+// Amber stonework shares the same normalized bounds as the city kit.
+// Rings start at the front and wind towards +X. Keep the chiselled planes
+// flat shaded so the nose, eyelids and broken crown survive backlighting.
+function amberStonework(T) {
+  function carve(rows) {
+    const vertices=[];
+    const face=(a,b,c)=>vertices.push(...a,...b,...c);
+    for(let i=0;i<rows[0].length;i++){
+      const j=(i+1)%rows[0].length;
+      for(let k=1;k<rows.length;k++){
+        const a=rows[k-1], b=rows[k];
+        face(a[i],a[j],b[i]);
+        face(b[i],a[j],b[j]);
+      }
+      const base=rows[0], cap=rows.at(-1);
+      face([0,base[0][1],0],base[j],base[i]);
+      face([0,.394,0],cap[i],cap[j]);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+  // A votive mask cut from a single column. The cross sections describe
+  // jaw, lip break, alar ridge, closed eyes, brow and a sheared temple.
+  // Each row gives elevation, width, then depths from midline to temple.
+  const profile=[
+    [-50,24, 18,18,18,17,16,14,11,5],
+    [-43,27, 34,34,33,31,28,23,17,8],
+    [-36,31, 38,38,37,34,31,26,20,10],
+    [-30,34, 35,35,35,34,32,28,21,11],
+    [-27,35, 39,39,38,36,33,29,22,12],
+    [-25,36, 36,36,36,35,32,29,22,12],
+    [-23,36, 40,40,39,36,33,30,23,13],
+    [-18,37, 37,38,36,34,32,30,24,14],
+    [-15,38, 39,38,36,34,32,31,25,14],
+    [-13,39, 49,46,38,37,33,32,26,15],
+    [-10,40, 50,47,39,36,34,33,28,16],
+    [ -5,41, 47,44,35,33,34,34,30,16],
+    [  0,42, 44,41,33,30,30,32,30,16],
+    [  3,42, 42,39,32,29,28,29,29,16],
+    [  5,42, 41,38,32,32,33,32,29,16],
+    [  8,43, 40,38,32,30,30,30,27,16],
+    [ 11,44, 40,39,37,37,38,37,32,17],
+    [ 15,44, 39,39,38,38,38,37,31,17],
+    [ 27,45, 37,37,37,36,35,33,28,16],
+    [ 37,44, 33,33,33,32,32,29,24,13],
+    [ 44,40, 24,24,24,24,23,21,17,9],
+    [ 50,34, 15,15,15,15,14,13,10,6]
+  ];
+  const mask=carve(profile.map(([y,w,...depths])=>{
+    const half=depths.map((z,i)=>[w*[0,.09,.19,.29,.45,.64,.81,.94][i],z]);
+    half.push([w,1],[w*.97,-19],[w*.77,-36],[w*.48,-44],[0,-46]);
+    const ring=half.concat(half.slice(1,-1).reverse().map(([x,z])=>[-x,z]));
+    return ring.map(([x,z],i)=>{
+      const loss=Math.max(0,(y-15)/35)*Math.max(0,(x+7)/41);
+      const lid=y===3||y===5 ? 2*Math.abs(x)/w : 0;
+      return [x/100,(y+lid-loss*(15+5*Math.sin(i*7)))/100,z/100];
+    });
+  }));
+  // Shattered lintels and wall stumps have a battered bevel and an
+  // oblique break with a recessed core. Rotate the same stone for rubble.
+  const plan=[[-.41,.5],[-.24,.5],[-.17,.48],[.08,.5],[.16,.47],[.31,.5],[.45,.49],
+    [.5,.39],[.5,.1],[.48,-.18],[.5,-.39],[.39,-.5],[.14,-.48],[-.1,-.5],
+    [-.32,-.48],[-.47,-.45],[-.5,-.23],[-.49,.19],[-.5,.39]];
+  const breach=carve([0,1,2].map(k=>plan.map(([x,z],i)=>{
+    const y=.31+.21*x+.074*Math.sin(3.7*i);
+    const s=k===2?.82+.09*Math.cos(i*5):1;
+    return [x*s,k===0?-.5:y+(k===2?.009:-.056),z*s];
+  })));
+  return {mask,breach};
+}
+
 // All profiles fit the same unit bounds used by the route clearance tests.
 // Sweep a chamfered plan through a series of setbacks. Return walls at
 // the recessed bays give the flutes real parallax at grazing angles.
@@ -41,11 +114,19 @@ function afterlightShapes(T) {
     geometry.computeVertexNormals();
     return geometry;
   }
+  // Concentrate the existing grid around the flight path.
+  const sand=new T.PlaneGeometry(1,1,96,18).rotateX(-Math.PI/2);
+  const grid=sand.attributes.position;
+  for(let i=0;i<grid.count;i++){
+    const x=grid.getX(i);
+    grid.setX(i,x*(.42+2.32*x*x));
+  }
   const cube = new T.BoxGeometry(1, 1, 1);
   return {
+    ...amberStonework(T),
     box: cube, light: cube, fitting: cube,
     relay: loft([[0,.86],[.5,.66],[.69,.46],[.78,.46],[.84,.69],[.98,.82],[1,.9]],false,true),
-    sand: new T.PlaneGeometry(1,1,96,18).rotateX(-Math.PI/2),
+    sand,
     taper: loft([[0, 1], [1, .72]]),
     pyramid: loft([[0, 1], [1, .38]]),
     flare: loft([[0, .46], [1, 1]]),
@@ -126,6 +207,56 @@ function afterlightMaterials(T, weather) {
       }
       return color;
     }
+    // Cut stone is lit by the bright western sky and a much weaker bounce
+    // from the sand. Use object coordinates for fractures across facets.
+    vec3 ruin(vec3 n,vec2 uv,float visibility,float grit,float stain,float mottling){
+      vec3 p=panel/extent;
+      vec2 plane=vec2(panel.x+.48*panel.z,panel.y-.19*panel.z);
+      plane+=vec2(.23*world.x+.32*extent.y,.14*world.x+.28*extent.z);
+      vec2 warp=texture2D(grain,plane*.00046).rg-.5;
+      vec2 strata=plane+warp*5.4+grit*.91;
+      float split=abs(fract((strata.x+.32*strata.y+8.*sin(strata.y*.037))/82.)-.5);
+      float branch=abs(fract((strata.y-.68*strata.x)/51.)-.5);
+      float crack=1.-smoothstep(.001,.008,min(split,branch+split*.056));
+      crack*=smoothstep(-.14,.22,warp.x+.31*stain);
+      float bands=texture2D(grain,uv*vec2(.003,.00017)).g;
+      float sediment=smoothstep(-.38,.34,mottling+.5*stain);
+      vec3 normal=normalize(n+.086*vec3(grit,warp.y,stain));
+      float edgeLight=max(0.,dot(normal,normalize(vec3(.83,.48,-.21))));
+      float bounce=.19+.28*max(0.,normal.y)+.19*max(0.,normal.x);
+      float light=(bounce+.58*edgeLight+.29*max(0.,dot(normal,amberSun)))*(.46+.54*visibility);
+      float value=clamp(tint.r,.16,.85);
+      vec3 stone=mix(vec3(.275,.147,.096),vec3(.73,.491,.306),value);
+      float patina=.81+.23*bands+.23*grit+.26*sediment;
+      #ifdef VOTIVE
+        // Deeply cut sockets and the underside of the lower lip receive
+        // little skylight. Project these recesses in the carving's frame.
+        vec2 q=vec2(abs(p.x),p.y);
+        float front=smoothstep(.12,.31,p.z);
+        float eye=length((q-vec2(.198,.056))*vec2(6.6,18.));
+        float seams=exp(-abs(q.y+.25)*142.-q.x*6.);
+        float nasal=exp(-abs(q.y+.148)*95.-q.x*12.);
+        float joint=abs(q.x-.318-.044*q.y+.003*warp.x);
+        float kerf=(1.-smoothstep(.002,.009,joint))*smoothstep(-.31,.04,q.y);
+        patina*=1.-front*(.76*exp(-eye*eye)+.71*seams+.67*nasal+.62*kerf);
+        // Warm skylight grazes the temple facing the open basin.
+        light+=.42*max(0.,dot(normal,normalize(vec3(-.92,.51,.07))));
+        float pitting=texture2D(grain,plane*.0065).b;
+        patina*=.87+.26*pitting;
+        stone=mix(stone,vec3(.88,.645,.439),.43);
+      #else
+        float joints=min(abs(fract(uv.x/12.+.5)-.5),abs(fract(uv.y/7.+.5)-.5));
+        patina*=.76+.24*smoothstep(.002,.018,joints);
+        float rim=min(.5-abs(p.y),.5-min(abs(p.x),abs(p.z)));
+        patina+=.28*(1.-smoothstep(.002,.02,rim))*sediment;
+        if(extent.y<1. && tint.r>.71)stone=vec3(.97,.74,.42);
+      #endif
+      vec3 color=stone*light*patina*(1.-.61*crack);
+      float sand=clamp((normal.y-.56)*1.7+.35*sediment,0.,1.);
+      float foot=1.-smoothstep(-163.,-83.,world.y+33.*warp.x);
+      color=mix(color,vec3(.61,.307,.124)*(.6+.46*visibility),.47*max(sand,foot));
+      return color;
+    }
     vec3 facade(vec3 eye) {
       vec3 n = normalize(surface);
       bool roof = axis.y > .68;
@@ -150,6 +281,7 @@ function afterlightMaterials(T, weather) {
       float amber=amberAt(world);
       float wet=clamp(.35+.55*metal+stain*.7+water.y*.46,0.,1.)*(1.-amber);
       float visibility=visibleSky(world+n*1.35);
+      if(amber>=1.)return ruin(n,uv,visibility,grit,stain,mottling);
       float skyLight=max(0.,dot(n,vec3(-.215,.977,0.)));
       float foot=smoothstep(0.,min(12.,extent.y*.25),extent.y*.5+panel.y);
       float bounce=.25+.14*n.y+.11*max(0.,dot(n,vec3(-.71,.45,.53)));
@@ -298,24 +430,9 @@ function afterlightMaterials(T, weather) {
       }
       vec3 cityColor=pigment*(.57+.43*smoothstep(-234.,115.,world.y))+emission+spill*(.71+albedo);
       if(amber<=0.) return cityColor;
-      float sun=max(0.,dot(n,amberSun));
-      float occlusion=.51+.49*visibility;
-      float mineral=clamp(dot(albedo,vec3(.58,.30,.12)),.07,.66);
-      vec3 sandstone=vec3(.77,.414,.212)*(.19+1.18*mineral+wear*.56);
-      // Pale painted road markings and exposed asphalt retain different values
-      // beneath the same layer of wind-blown pigment.
-      if(roof && extent.y<1. && extent.z>4.) {
-        sandstone=mix(sandstone,vec3(.81,.61,.36),smoothstep(.50,.73,tint.r)*.78);
-      }
-      sandstone*=.39+.26*occlusion+.59*sun+.37*max(0.,n.y);
-      sandstone*=1.-.40*max(joint.x,joint.y)*detail;
-      float stratum=texture2D(grain,vec2(uv.x*.0019,uv.y*.028)).g;
-      sandstone*=.85+.27*stratum;
-      float deposits=exp(-abs(world.y+142.+44.*mottling)*.025);
-      sandstone=mix(sandstone,vec3(.49,.241,.105),deposits*.41);
-      return mix(cityColor,sandstone,amber);
+      return mix(cityColor,ruin(n,uv,visibility,grit,stain,mottling),amber);
     }`;
-  function material(emissive) {
+  function material(emissive, carved=false) {
     const glow = `
       vec3 fixture() {
         if(tint.g<.44) return vec3(1.42,.16,.04)*beacon(world);
@@ -323,7 +440,7 @@ function afterlightMaterials(T, weather) {
       }`;
     const mat = new T.ShaderMaterial({
       uniforms, vertexShader,
-      fragmentShader: atmosphere + varyings + (emissive ? glow : stone) + `
+      fragmentShader: (carved ? "#define VOTIVE\n" : "") + atmosphere + varyings + (emissive ? glow : stone) + `
         void main() {
           vec3 sight=world-cameraPosition;
           float d=length(sight);
@@ -342,37 +459,62 @@ function afterlightMaterials(T, weather) {
     vertexShader: `
       uniform float origin,dustFront;
       varying vec3 ground;
-      void main(){
-        ground=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
-        vec2 xy=vec2(ground.x,ground.z-origin);
+      varying float lee;
+      varying vec3 slope;
+      float heightAt(vec2 xy,float localZ,out float buildUp){
         // Integer harmonics close over the same 64-slab origin wrap as fog.
         float cycle=xy.y*(6.28318530718/30720.);
         float broad=sin(cycle*8.+xy.x*.0067+1.61*sin(cycle*6.));
         float dunes=sin(cycle*47.-xy.x*.012+1.4*broad);
-        float ripples=sin(cycle*115.+xy.x*.032+1.3*dunes);
-        float rise=smoothstep(360.,1250.,dustFront-ground.z);
-        ground.y=-460.+rise*(303.+38.*broad+21.*dunes+7.*ripples);
+        float crest=sin(cycle*91.+xy.x*.024+1.3*dunes+.77*sin(cycle*13.));
+        float rise=smoothstep(360.,1250.,dustFront-xy.y-origin);
+        // One anchor per slab in the unused instance colour. Let drifts die
+        // inside the slab, including on the rows bordering the join.
+        vec2 delta=vec2(xy.x-instanceColor.x,localZ*480.+instanceColor.y-240.);
+        delta.x-=delta.y*.41;
+        buildUp=instanceColor.z*exp(-dot(delta*vec2(.006,.008),delta*vec2(.006,.008)))
+            *(1.-smoothstep(.26,.45,abs(localZ)));
+        float ridge=9.*crest-4.*crest*crest+6.*sin(cycle*15.+xy.x*.013);
+        float height=-165.+39.*broad+25.*dunes+ridge+buildUp*63.;
+        // Ease the high crests into the clearance ceiling.
+        return mix(-460.,height-14.*log(1.+exp((height+79.)/14.)),rise);
+      }
+      void main(){
+        ground=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+        vec2 xy=vec2(ground.x,ground.z-origin);
+        ground.y=heightAt(xy,position.z,lee);
+        float unused;
+        float dx=heightAt(xy+vec2(4.,0.),position.z,unused)-heightAt(xy-vec2(4.,0.),position.z,unused);
+        float dz=heightAt(xy+vec2(0.,4.),position.z+4./480.,unused)-heightAt(xy-vec2(0.,4.),position.z-4./480.,unused);
+        slope=normalize(vec3(-dx,8.,-dz));
         gl_Position=projectionMatrix*viewMatrix*vec4(ground,1.);
       }`,
     fragmentShader: atmosphere + `
       varying vec3 ground;
+      varying float lee;
+      varying vec3 slope;
       void main(){
         vec3 pos=stable(ground);
-        vec3 normal=normalize(cross(dFdx(ground),dFdy(ground)));
-        float sun=max(.0,dot(normal,amberSun));
+        vec3 normal=normalize(slope);
         vec2 coords=vec2(pos.x+180.*sin(pos.z*(6.28318530718/30720.)),pos.z);
         float seams=texture2D(grain,coords*vec2(.0012,1./3840.)).r;
         float grit=texture2D(grain,coords*vec2(.013,1./480.)).g;
-        float ripple=sin(coords.y*(1536.*6.28318530718/30720.)-coords.x*.16+9.*seams);
-        float contour=.95+.06*ripple*(1.-smoothstep(.23,.89,fwidth(coords.x)*.16));
-        float drift=texture2D(grain,coords/7680.+vec2(-clock*.0018,.018)).r;
-        vec3 color=mix(vec3(.31,.128,.056),vec3(.66,.342,.157),sun*.68+seams*.23);
-        color*=contour*(.84+.27*grit+.17*drift);
+        float wave=coords.y*(4096.*6.28318530718/30720.)-coords.x*.37+7.*seams;
+        float ripple=sin(wave+.62*sin(wave));
+        float contour=1.+.056*ripple*(1.-smoothstep(.42,2.5,fwidth(wave)));
+        float drift=texture2D(grain,coords/vec2(7680.,1920.)+vec2(-clock*.0018,.018)).r;
+        float sun=max(.0,dot(normal,normalize(vec3(.58,.29,-.73))));
+        float occlusion=visibleSky(ground+vec3(0.,3.,0.));
+        vec3 color=mix(vec3(.248,.102,.05),vec3(.82,.451,.195),sun*.82+seams*.16);
+        color*=contour*(.84+.24*grit+.13*drift)*(.66+.34*occlusion);
+        float scour=smoothstep(.49,.88,drift+.15*lee);
+        color=mix(color,vec3(.76,.397,.172),.24*scour);
         vec3 delta=ground-cameraPosition;
         float d=length(delta);
         color=aerial(color,delta/d,d);
         gl_FragColor=vec4(graded(color,gl_FragCoord.xy/viewport.xy),1.);
       }`
   });
-  return { concrete: material(false), lights: material(true), sand };
+  sand.onBeforeRender=bindShadow;
+  return { carving: material(false,true), concrete: material(false), lights: material(true), sand };
 }

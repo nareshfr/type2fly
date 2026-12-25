@@ -3,7 +3,7 @@
 // Shared by the renderer and the offline clearance / capacity checks.
 const cityCapacity = {
   fitting: 256, relay: 1, box: 800, taper: 128, pyramid: 32, flare: 32, fin: 64,
-  citadel: 24, shaft: 40, stack: 12, drum: 144, pipe: 32, light: 320, ring: 2, sand: 1
+  citadel: 24, shaft: 40, stack: 12, drum: 144, pipe: 32, light: 320, ring: 2, sand: 1, mask: 1, breach: 48
 };
 
 // X points across the route, d increases along it. Yaw turns a span in
