@@ -30,6 +30,7 @@ const Midnight = (() => {
     const beam = new T.Vector3();
     const uniforms = {
       velocity: { value: 0 },
+      shipPosition: { value: new T.Vector3() },
       canopies: { value: [new T.Vector3(),new T.Vector3()] },
       spans: { value: new Float32Array(2) },
       chaseView: { value: 0 },
@@ -55,6 +56,7 @@ const Midnight = (() => {
       uniform sampler2D grain;
       uniform highp sampler2DShadow keyMap;
       uniform mat4 keyMatrix;
+      uniform vec3 shipPosition;
       uniform vec3 pools[3], viewport, beam, apron, strengths;
       uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
       uniform float velocity, spans[2];
@@ -100,7 +102,7 @@ const Midnight = (() => {
           // Large emitters subtend much of the facade, including below the deck.
           delta.y*=1.-.37*district;
           result+=signColors[i]*signFalloff(delta,signRadii[i])*
-            ((.31+.19*district)*face+(.33+.46*district)*spec);
+            ((.31+.21*district)*face+(.33+.83*district)*spec);
         }
         return result;
       }
@@ -160,7 +162,12 @@ const Midnight = (() => {
         vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
         vec3 lilac=mix(vec3(.29,.32,.52),vec3(.017,.045,.124),altitude);
         lilac+=vec3(.25,.122,.225)*glow+vec3(.125,.11,.18)*(overcast-.5);
-        lilac+=districtHue*vec3(.062,-.017,-.013);
+        // Opposing cool and rose cloud banks. The wavelength divides
+        // the 30,720 m floating-origin period exactly.
+        float bank=sin(p.z*.00163624617+p.x*.0014+clock*.014);
+        float breakLight=smoothstep(-.75,.87,bank+districtHue*.52);
+        lilac*=mix(vec3(.42,.88,1.03),vec3(1.06,.71,.95),breakLight);
+        lilac+=vec3(.105,.015,.048)*glow*breakLight;
         sky=mix(sky,lilac,district);
         return (sky+glow*vec3(.117,.173,.19))*(.913+.163*overcast);
       }
@@ -191,7 +198,10 @@ const Midnight = (() => {
           float path=signFalloff(offset,r)*smoothstep(3.,r,closest);
           float fogDensity=.55+.45*cloud(stable(cameraPosition)+closest*ray);
           float veil=exp(-4.7*dot(offset,offset)/(r*r))*smoothstep(0.,80.,closest);
-          result+=signColors[i]*(path*.28+district*.155*veil)*fogDensity;
+          // Narrow shafts below the projector, bounded by the first surface.
+          float down=smoothstep(0.,r*.48,-offset.y);
+          float shaft=exp(-abs(offset.x)*12./r)*veil*down;
+          result+=signColors[i]*(path*.25+district*(.149*veil+.48*shaft))*fogDensity;
         }
         return result;
       }
@@ -216,15 +226,16 @@ const Midnight = (() => {
         vec3 mist=mix(vec3(.14,.198,.223),sky,.49+.44*ceiling-.29*well);
         mist+=vec3(.049,.053,.049)*bank;
         vec3 vapor=mix(vec3(.042,.096,.192),sky,.48+.48*ceiling-.26*well);
-        vapor+=vec3(.104,.082,.128)*bank;
+        vapor+=vec3(.047,.074,.132)*bank;
         // Broken pool of low fog in the open projection court.
         float pool=exp(-abs(endPoint.y+14.+87.*(clouds-.5))*.013);
-        vapor+=vec3(.094,.124,.164)*pool;
+        vapor+=vec3(.046,.122,.164)*pool;
         // Separate the skyline into a darker vertical layer and a silver
         // cloud shelf behind it. Avoid whitening all near surfaces.
         float shelf=exp(-abs(ray.y-.04+clouds*.06)*6.);
         vapor+=vec3(.115,.116,.175)*shelf*smoothstep(405.,1250.,d);
-        vapor*=.76+.24*smoothstep(120.,680.,d);
+        vapor*=.61+.39*smoothstep(120.,680.,d);
+        vapor+=vec3(.028,.064,.087)*pool*bank;
         mist=mix(mist,vapor,district);
         optical*=1.+district*(-.17+.21*bank+.28*pool);
         float amber=amberAlong(ray,d);
@@ -328,6 +339,9 @@ const Midnight = (() => {
         float fade=smoothstep(.04,.19,depth)*(1.-smoothstep(.8,1.,depth));
         fade*=1.-smoothstep(.39,.5,max(abs(r.x/size.x),abs(r.y/size.y)));
         vec3 pos=cameraPosition+r;
+        vec3 wake=pos-shipPosition;
+        float nearHull=chaseView*exp(-dot(wake,wake)*.043);
+        pos.x+=clamp(wake.x,-1.,1.)*nearHull*velocity*.019;
         float l=(closeDrop ? 1.23 : 2.14)*(.65+seed.y*.63);
         // The upper end is older than the lower end. Project the
         // exposure along the camera tangent to streak past the shoulders.
@@ -352,6 +366,7 @@ const Midnight = (() => {
         for(int i=0;i<signCount;i++) {
           light+=(2.25+.7*district)*signColors[i]*signFalloff(signLocations[i]-pos,signRadii[i]);
         }
+        light+=nearHull*(vec3(.85,.09,.04)+vec3(.21,.62,.92)*velocity*.032);
         radiance=light*fade*strengths.x*pow(1.-dust,1.65)*(1.-.42*district)*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
       }`, `
       varying vec2 coord;
@@ -393,18 +408,23 @@ const Midnight = (() => {
     const steam = particles(5*cityCapacity.stack, `
       varying vec2 coord;
       varying float strength, phase;
+      varying vec3 tint;
       void main(){
         vec3 src=instanceMatrix[3].xyz;
         float w=instanceMatrix[0][0];
         vec4 p=viewMatrix*vec4(src,1.);
         coord=uv;
         phase=src.x*.036;
+        tint=vec3(.42,.56,.69);
+        for(int i=0;i<signCount;i++)
+          tint+=signColors[i]*signFalloff(signLocations[i]-src,signRadii[i])*1.22;
         strength=.49*(1.-amberAt(src))*(1.-smoothstep(420.,1200.,length(p.xyz)));
         p.xy+=vec2(position.x*w*2.9+uv.y*w*.68,uv.y*w*2.7);
         gl_Position=projectionMatrix*p;
       }`, `
       varying vec2 coord;
       varying float strength, phase;
+      varying vec3 tint;
       void main(){
         vec2 q=vec2(coord.x,coord.y-clock*.061);
         float wave=texture2D(grain,q*.024+phase).r;
@@ -413,7 +433,7 @@ const Midnight = (() => {
         float radial=abs(coord.x-.5+.26*t*(wave-.5));
         float density=1.-smoothstep(.018,.125+t*.36,radial);
         density*=smoothstep(0.,.06,t)*(1.-smoothstep(.1,1.,t));
-        gl_FragColor=vec4(.54,.65,.68,strength*density*(.17+wave*.55+n*.51));
+        gl_FragColor=vec4(tint,strength*density*(.17+wave*.55+n*.51));
       }`, 10);
 
     // Depth-tested halos around actual luminous fittings. No full-screen
@@ -490,7 +510,7 @@ const Midnight = (() => {
       }
       glow.instanceMatrix.needsUpdate = steam.instanceMatrix.needsUpdate = true;
     }
-    return { uniforms, atmosphere, update, bindShadow, ratio: settings.ratio };
+    return { uniforms, atmosphere, update, bindShadow, quality, ratio: settings.ratio };
   }
   return { presets, create };
 })();

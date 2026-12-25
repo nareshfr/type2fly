@@ -98,11 +98,12 @@
   let paused = playing || preference.matches;
   const pilot = playing ? createAfterlightPlay(createAfterlightVehicle(T,weather),()=>{
     elapsed=0;
-    cameraLift=bank=followSpeed=drift=0;
+    cameraLift=bank=followSpeed=drift=priorLift=climb=0;
+    pilot.craft.resetThrust();
     world.seek(0);
   }, hold=>{paused=hold;pause.hidden=hold;updatePlayback();},draw) : null;
   if(pilot)scene.add(pilot.craft);
-  let cameraLift=0, bank=0, followSpeed=0, drift=0, baseFov=46;
+  let cameraLift=0, bank=0, followSpeed=0, drift=0, priorLift=0, climb=0, baseFov=46;
   let frame = 0;
   let previous;
   // The shared ground and high towers give the instance batches very
@@ -129,16 +130,16 @@
     camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
     if(pilot){
       const speed=pilot.speed(), drive=followSpeed/60;
-      const lead=15.8+drive*.86, nose=world.point(lead), ahead=world.point(lead+10);
+      const lead=15.23+drive*1.43, nose=world.point(lead), ahead=world.point(lead+10);
       const surge=(speed-followSpeed)/60;
       weather.uniforms.velocity.value=speed;
-      pilot.craft.setThrust(speed);
-      pilot.craft.position.set(nose.x,nose.y+pilot.lift()-4.22+.105*Math.sin(elapsed*2),-world.offset-lead);
-      pilot.craft.rotation.set(Math.atan2(ahead.y-nose.y,10)*.82+.029*Math.sin(elapsed*.83)-surge*.21,
+      pilot.craft.position.set(nose.x,nose.y+pilot.lift()-4.03-drive*.86+.105*Math.sin(elapsed*2),-world.offset-lead);
+      weather.uniforms.shipPosition.value.copy(pilot.craft.position);
+      pilot.craft.rotation.set(Math.atan2(ahead.y-nose.y,10)*.82+.029*Math.sin(elapsed*.83)-surge*.24+climb*.049,
         -Math.atan2(ahead.x-nose.x,10),bank,'YXZ');
       camera.position.y+=cameraLift;
       camera.position.x+=drift;
-      camera.lookAt(gaze.x,gaze.y+cameraLift-6,-world.offset-100);
+      camera.lookAt(gaze.x,gaze.y+cameraLift-15.8,-world.offset-100);
       camera.fov=baseFov+4.6*drive;
       camera.updateProjectionMatrix();
     }
@@ -184,10 +185,15 @@
       if(pilot){
         // Follow only relative offsets so rebasing at a slab boundary is instantaneous.
         followSpeed+=(velocity-followSpeed)*(1-Math.exp(-dt*2.1));
-        cameraLift+=(pilot.lift()*.82-cameraLift)*(1-Math.exp(-dt*2.0));
+        const rise=pilot.lift();
+        const instability=1-pilot.stats().energy/100;
+        climb+=((rise-priorLift)/Math.max(.001,dt)*.29-climb)*(1-Math.exp(-dt*4));
+        priorLift=rise;
+        pilot.craft.setThrust(velocity,(velocity-followSpeed)/60,climb,instability,dt);
+        cameraLift+=(rise*.98-cameraLift)*(1-Math.exp(-dt*2.0));
         const curvature=world.point(32).x-2*world.point(16).x+world.point(0).x;
-        const target=T.MathUtils.clamp(-curvature*(.16+followSpeed*.006),-.27,.27);
-        drift+=(bank*4.6-drift)*(1-Math.exp(-dt*1.75));
+        const target=T.MathUtils.clamp(-curvature*(.16+followSpeed*.006),-.27,.27)+instability*.041*Math.sin(elapsed*3.3);
+        drift+=(bank*6.3-drift)*(1-Math.exp(-dt*1.75));
         bank+=(target-bank)*(1-Math.exp(-dt*3.7));
       }
     }

@@ -33,19 +33,35 @@ const attributes = hull[0].geometry.attributes;
 assert.equal(attributes.finish.count, attributes.position.count);
 assert.ok(attributes.position.array.every(Number.isFinite));
 assert.ok(attributes.normal.array.every(Number.isFinite));
-const jets = vehicle.children.filter(mesh => mesh.position.x && Math.abs(mesh.position.x)>1.5);
-assert.equal(jets.length, 2);
+const jets = vehicle.children.filter(mesh => ['drive','lift'].includes(mesh.name));
+assert.equal(jets.length, 4);
 const resources = vehicle.children.map(mesh => [mesh.geometry,mesh.material]);
-let lastLength = 0;
-for (const speed of [0, 15, 36, 59]) {
-  vehicle.setThrust(speed);
+const drive=jets.filter(jet=>jet.name==='drive');
+const lift=jets.filter(jet=>jet.name==='lift');
+assert.equal(lift.length,2);
+assert.equal(drive.length,2);
+let lastLength=0;
+for (const speed of [0, 15, 36, 59.2]) {
+  vehicle.setThrust(speed,0,0,0,1);
   for (const jet of jets) {
-    assert.ok(jet.scale.y > lastLength);
-    assert.ok(Math.abs(jet.position.y + jet.scale.y * Math.cos(jet.rotation.x)/2 + .55)<1e-6);
-    assert.ok(Math.abs(jet.position.z + jet.scale.y * Math.sin(jet.rotation.x)/2 - 3.015)<1e-6);
+    const forward=jet.name==='drive';
+    if(forward)assert.ok(jet.scale.y>lastLength);
+    assert.ok(Math.abs(jet.position.y + jet.scale.y * Math.cos(jet.rotation.x)/2 - (forward?.162:-1.07))<1e-6);
+    assert.ok(Math.abs(jet.position.z + jet.scale.y * Math.sin(jet.rotation.x)/2 - (forward?3.55:2.59))<1e-6);
   }
-  lastLength = jets[0].scale.y;
+  lastLength=drive[0].scale.y;
 }
+vehicle.setThrust(32,.15,0,0,1);
+const cruise=lift[0].scale.y, powered=drive[0].scale.y;
+vehicle.setThrust(32,-.15,1,0,.016);
+assert.ok(drive[0].scale.y<powered && drive[0].scale.y>powered*.95);
+assert.ok(lift[0].scale.y>cruise);
+drive[0].material.uniforms.clock.value=.17;
+vehicle.setThrust(32,0,0,.8,.1);
+assert.notEqual(lift[0].scale.y,lift[1].scale.y);
+vehicle.resetThrust();
+assert.equal(lift[0].scale.y,lift[1].scale.y);
+assert.equal(drive[0].material.uniforms.flow.value,0);
 assert.equal(vehicle.children.length, resources.length);
 vehicle.children.forEach((mesh,i)=>{
   assert.equal(mesh.geometry,resources[i][0]);
