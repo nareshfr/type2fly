@@ -4,6 +4,13 @@
 // entry supplies a representative route position and an optional mapping
 // from streamed section IDs to its existing compositions.
 const afterlightDistricts = {
+  reclaimed: {
+    label: 'Reclaimed',
+    reclaimed: true,
+    get distance() { return ReclaimedDistrict.preview; },
+    section: id => Math.max(ReclaimedDistrict.firstSection, id),
+    climate: () => ({ strength: 0, hue: 0 })
+  },
   holographic: {
     label: 'Holographic',
     holographic: true,

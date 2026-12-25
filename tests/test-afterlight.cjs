@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = ['afterlight-world', 'afterlight-infrastructure', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber'].map(name =>
+const source = ['afterlight-world', 'afterlight-infrastructure', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber', 'afterlight-reclaimed'].map(name =>
   fs.readFileSync(__dirname + '/../' + name + '.js', 'utf8')).join('\n');
 const [World, build, capacity, district, expansion, climate, route, amber, amberConfig] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute,buildAmberExpanse,AmberExpanse]');
 // Exercise the real shared meshes. The clearance proof below relies on
@@ -75,7 +75,7 @@ const close = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) < tolerance,
 const cos = a => Math.abs(Math.cos(a)), sin = a => Math.abs(Math.sin(a));
 const maxima = Object.fromEntries(Object.keys(capacity).map(k => [k, 0]));
 let checked = 0;
-function inspect(group, path, random, id, opening = null, extended = null, desert = null) {
+function inspect(group, path, random, id, opening = null, extended = null, desert = null, reclaimed = null) {
   const blocks = [], lamps = [], effects = [], displays = [];
   const counts = Object.fromEntries(Object.keys(capacity).map(k => [k, 0]));
   build(path, random, (kind, x, y, d, width, height, length, color, yaw = 0, tilt = 0) => {
@@ -137,7 +137,7 @@ function inspect(group, path, random, id, opening = null, extended = null, deser
     const w2 = w/2*cos(yaw);
     assert.ok(x+w2<left-30 || x-w2>right+30 || y+h/2<low-30 || y-h/2>high+30);
     displays.push([name, x, y, d, w, h, yaw]);
-  }, opening, extended, desert);
+  }, opening, extended, desert, reclaimed);
   if (opening && (id===0 || id===1)) {
     assert.deepEqual(displays.map(d => d[0]), id===0 ? ['vesper','pelagia'] : ['veil']);
   } else assert.ok(displays.length <= 1);
@@ -237,13 +237,16 @@ desertWorld.seek(31*L);
 assert.equal(snapshot(desertWorld),ruins);
 console.log('Amber transition, ruins and clearance passed across 200 seeds');
 const previewSource = fs.readFileSync(__dirname + '/../afterlight-preview.js', 'utf8');
-const previews = vm.runInNewContext(source + '\n' + previewSource + '\nafterlightDistricts');
+const [previews, buildReclaimed] = vm.runInNewContext(
+  source + '\n' + previewSource + '\n[afterlightDistricts,buildReclaimedDistrict]');
+
 for (const preview of Object.values(previews)) {
   const buildPreview = (slot, path, random, id) => inspect(
     slot, path, random, preview.section(id),
     preview.holographic ? district : null,
     preview.holographic ? expansion : null,
-    preview.amber ? amber : null
+    preview.amber ? amber : null,
+    preview.reclaimed ? buildReclaimed : null
   );
   const locked = World.create(658, allocate, buildPreview, preview.distance);
   assert.equal(locked.distance, preview.distance);
@@ -254,10 +257,16 @@ for (const preview of Object.values(previews)) {
     for (const slot of locked.slots) {
       assert.equal(slot.data.blocks.some(block => block[0] === 'sand'), Boolean(preview.amber));
     }
+    assert.equal(locked.slots.some(slot => slot.data.blocks.some(block => block[0]==='tree')),Boolean(preview.reclaimed));
     const air = preview.climate(distance);
     assert.equal(Boolean(air.dust), Boolean(preview.amber));
     assert.equal(air.strength > 0, Boolean(preview.holographic));
   }
+}
+for(let i=0;i<200;i++){
+  const layout=(...args)=>inspect(...args,district,expansion,amber,buildReclaimed);
+  const green=World.create((i*334711)>>>0,allocate,layout,33645);
+  green.seek(36000);
 }
 console.log('District previews start in place and retain their layouts and climate at long distances');
 const world = World.create(658, allocate, inspect);

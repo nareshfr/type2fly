@@ -16,6 +16,7 @@
     ? afterlightDistricts[previewKey] : null;
   const amberEnabled = locked ? Boolean(locked.amber) : entry !== 'midnight';
   const holographic = locked ? Boolean(locked.holographic) : entry !== 'midnight' && entry !== 'amber';
+  const reclaimedEnabled = locked ? Boolean(locked.reclaimed) : entry !== 'midnight';
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
   const speed = setting('speed', 24, 1, 120);
   let renderer;
@@ -37,7 +38,7 @@
   weather.uniforms.strengths.value.set(
     setting('rain', 1, 0, 2), setting('mist', 1, .5, 1.5), setting('glow', 1, 0, 1.5)
   );
-  const { concrete, lights, sand, carving } = afterlightMaterials(T, weather);
+  const { concrete, lights, sand, carving, foliage } = afterlightMaterials(T, weather);
 
   const displaysEnabled = params.get('displays') !== '0';
   let waitingForPreview = Boolean(locked);
@@ -47,7 +48,7 @@
     const group = new T.Group();
     group.batches = {};
     for (const [kind, capacity] of Object.entries(cityCapacity)) {
-      const material = kind === 'mask' ? carving : kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
+      const material = kind === 'tree' || kind === 'vine' ? foliage : kind === 'mask' ? carving : kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
       mesh.castShadow = material === carving || (material === concrete && kind !== 'fitting');
       group.batches[kind] = mesh;
@@ -96,7 +97,8 @@
       (name, ...placement) => installations.place(group, name, ...placement),
       holographic ? buildHolographicDistrict : null,
       holographic ? buildHolographicExpansion : null,
-      amberEnabled ? buildAmberExpanse : null);
+      amberEnabled ? buildAmberExpanse : null,
+      reclaimedEnabled ? buildReclaimedDistrict : null);
     for (const mesh of batches) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -131,6 +133,8 @@
       const end = start + AfterlightWorld.length;
       data.visible = start < horizon && end > (rear > 0 ? -horizon : 0);
       // Handrails, ties and louvres share a small near-detail batch.
+      data.batches.vine.visible = start < (quality === 'low' ? 550 : 950);
+      data.batches.tree.visible = start < (quality === 'low' ? 880 : 1370);
       data.batches.fitting.visible = start < (quality === 'low' ? 560 : 940);
       // Draw near architecture first so opaque walls can hide distant detail.
       data.renderOrder = 1 + Math.abs(start + AfterlightWorld.length / 2) / AfterlightWorld.length;
@@ -168,6 +172,13 @@
     weather.uniforms.dustFront.value = lockedClimate?.dust ? 5000 : amberEnabled
       ? T.MathUtils.clamp(world.distance-world.offset-dustStart,-5000,5000)
       : -5000;
+    const air = weather.uniforms;
+    const { frontStart, frontEnd } = ReclaimedDistrict;
+    air.reclaimed.value = locked?.reclaimed ? 1 : reclaimedEnabled
+      ? T.MathUtils.smoothstep(world.distance, frontStart, frontEnd) : 0;
+    air.reclaimFront.value = locked?.reclaimed ? 5000 : reclaimedEnabled
+      ? T.MathUtils.clamp(world.distance-world.offset-frontStart,-5000,5000) : -5000;
+    air.dust.value *= 1-air.reclaimed.value;
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
     renderer.render(scene, camera);
@@ -233,7 +244,7 @@
       },
       stats() {
         const { memory, render, programs } = renderer.info;
-        return { pilot: pilot?.stats(), dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
+        return { pilot: pilot?.stats(), reclaimed: weather.uniforms.reclaimed.value, dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
           builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls, triangles: render.triangles };
       }
     };

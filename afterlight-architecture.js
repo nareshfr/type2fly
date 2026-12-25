@@ -1,5 +1,74 @@
 'use strict';
 
+// Shared growth meshes. Instance transforms vary size and placement.
+function reclaimedGrowth(T) {
+  function mesh(build) {
+    const points=[], growth=[];
+    function triangle(a,b,c,kind) {
+      points.push(...a,...b,...c);
+      growth.push(kind,kind,kind);
+    }
+    function tube(rings, kind) {
+      for (let row=1;row<rings.length;row++) {
+        const a=rings[row-1], b=rings[row];
+        for (let i=0;i<a.length;i++) {
+          const j=(i+1)%a.length;
+          triangle(a[i],a[j],b[j],kind);
+          triangle(a[i],b[j],b[i],kind);
+        }
+      }
+    }
+    build(triangle,tube);
+    const shape=new T.BufferGeometry();
+    shape.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    shape.setAttribute('growth',new T.Float32BufferAttribute(growth,1));
+    shape.computeVertexNormals();
+    return shape;
+  }
+  const ring=(x,y,z,width,depth,n,phase=0)=>Array.from({length:n},(_,i)=>{
+    const a=i*2*Math.PI/n;
+    return [x+Math.sin(a+phase)*width,y,z+Math.cos(a+phase)*depth];
+  });
+  const tree=mesh((triangle,tube)=>{
+    tube([ring(0,-.5,0,.053,.051,7),ring(-.022,-.31,0,.039,.043,7),
+      ring(.012,-.10,.014,.028,.031,7),ring(.019,.25,.012,.009,.012,7)],0);
+    for(let i=0;i<7;i++){
+      const a=i*2.39996, dx=Math.cos(a), dz=Math.sin(a);
+      const y=.11+i*.038, spread=i<5?.29:.18;
+      tube([ring(0,-.27+i*.045,0,.025,.025,5),ring(dx*.15,y-.11,dz*.15,.015,.017,5),
+        ring(dx*spread,y,dz*spread,.006,.006,5)],0);
+      for(let j=0;j<3;j++){
+        const x=dx*spread+dz*(j-1)*.115, z=dz*spread-dx*(j-1)*.115;
+        const h=y+.035*Math.sin(i+j*3), w=.10+(j===1?.045:0);
+        const base=ring(x,h-.061,z,w*.44,w*.51,7,.29*i);
+        const rim=ring(x,h+.021,z,w,w*.86,7,.29*i);
+        const crown=ring(x+.019,h+.103,z,w*.57,w*.63,7,.29*i);
+        tube([base,rim,crown],.55+.07*((i+j)%5));
+        for(let k=0;k<7;k++){
+          const n=(k+1)%7;
+          triangle(crown[k],crown[n],[x+.017,h+.126,z],.94);
+          triangle(base[n],base[k],[x,h-.081,z],.46);
+        }
+      }
+    }
+  });
+  const vine=mesh(triangle=>{
+    for (let i=0;i<6;i++){
+      const base=-.35+i*.138, z=Math.sin(i*3)*.19;
+      const steps=8+(i%3)*2;
+      const point=j=>[base+.046*Math.sin(i+j*.72),.5-j*.075,z+.13*Math.sin(j*.37+i)];
+      for(let j=0;j<steps;j++){
+        const p=point(j), q=point(j+1);
+        triangle(p,q,[q[0]+.021,q[1],q[2]],.4);
+        triangle(p,[q[0]+.021,q[1],q[2]],[p[0]+.021,p[1],p[2]],.43);
+        const side=j%2===0?1:-1;
+        triangle(p,[p[0]+.078*side,p[1]-.053,p[2]+.094],[p[0]+.02*side,p[1]-.077,p[2]-.055],.78);
+      }
+    }
+  });
+  return {tree,vine};
+}
+
 // Amber stonework shares the same normalized bounds as the city kit.
 // Rings start at the front and wind towards +X. Keep the chiselled planes
 // flat shaded so the nose, eyelids and broken crown survive backlighting.
@@ -124,6 +193,7 @@ function afterlightShapes(T) {
   const cube = new T.BoxGeometry(1, 1, 1);
   return {
     ...amberStonework(T),
+    ...reclaimedGrowth(T),
     box: cube, light: cube, fitting: cube,
     relay: loft([[0,.86],[.5,.66],[.69,.46],[.78,.46],[.84,.69],[.98,.82],[1,.9]],false,true),
     sand,
@@ -257,6 +327,21 @@ function afterlightMaterials(T, weather) {
       color=mix(color,vec3(.61,.307,.124)*(.6+.46*visibility),.47*max(sand,foot));
       return color;
     }
+    vec3 reclaimedConcrete(vec3 n, vec3 eye, vec2 uv, float shade, float detail) {
+      vec2 patina=texture2D(grain,uv*vec2(.0012,.00049)).rg;
+      float streak=texture2D(grain,uv*vec2(.011,.00017)).g;
+      float erosion=texture2D(grain,uv*vec2(.009,.006)).r;
+      vec2 joint=abs(fract(uv/vec2(11.,7.)+.5)-.5);
+      float gap=1.-smoothstep(.008,.046,min(joint.x,joint.y));
+      float edge=1.-smoothstep(0.,14.,extent.y*.5-panel.y);
+      float moss=smoothstep(.48,.77,patina.x*.59+erosion*.31+streak*.16+
+        .21*max(0.,n.y)+.19*edge);
+      vec3 stone=tint*(.41+.32*patina.y+.18*streak+.14*erosion);
+      stone=mix(stone,vec3(.177,.226,.122)*(.7+.6*erosion),moss*.82);
+      float sky=.42+.42*max(0.,n.y)+.21*max(0.,dot(n,normalize(vec3(-.7,.58,.31))));
+      float gloss=pow(max(0.,1.-abs(dot(n,eye))),4.)*(1.-moss)*max(0.,n.y);
+      return stone*sky*(.52+.48*shade)*(1.-.34*gap*detail)+vec3(.115,.147,.159)*gloss;
+    }
     vec3 facade(vec3 eye) {
       vec3 n = normalize(surface);
       bool roof = axis.y > .68;
@@ -281,6 +366,8 @@ function afterlightMaterials(T, weather) {
       float amber=amberAt(world);
       float wet=clamp(.35+.55*metal+stain*.7+water.y*.46,0.,1.)*(1.-amber);
       float visibility=visibleSky(world+n*1.35);
+      float green=reclaimedAt(world);
+      if(green>=1.)return reclaimedConcrete(n,eye,uv,visibility,detail);
       if(amber>=1.)return ruin(n,uv,visibility,grit,stain,mottling);
       float skyLight=max(0.,dot(n,vec3(-.215,.977,0.)));
       float foot=smoothstep(0.,min(12.,extent.y*.25),extent.y*.5+panel.y);
@@ -429,8 +516,9 @@ function afterlightMaterials(T, weather) {
         }
       }
       vec3 cityColor=pigment*(.57+.43*smoothstep(-234.,115.,world.y))+emission+spill*(.71+albedo);
-      if(amber<=0.) return cityColor;
-      return mix(cityColor,ruin(n,uv,visibility,grit,stain,mottling),amber);
+      if(amber>0.)cityColor=mix(cityColor,ruin(n,uv,visibility,grit,stain,mottling),amber);
+      if(green>0.)cityColor=mix(cityColor,reclaimedConcrete(n,eye,uv,visibility,detail),green);
+      return cityColor;
     }`;
   function material(emissive, carved=false) {
     const glow = `
@@ -457,7 +545,7 @@ function afterlightMaterials(T, weather) {
   const sand = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
-      uniform float origin,dustFront;
+      uniform float origin,dustFront,reclaimFront;
       varying vec3 ground;
       varying float lee;
       varying vec3 slope;
@@ -477,7 +565,9 @@ function afterlightMaterials(T, weather) {
         float ridge=9.*crest-4.*crest*crest+6.*sin(cycle*15.+xy.x*.013);
         float height=-165.+39.*broad+25.*dunes+ridge+buildUp*63.;
         // Ease the high crests into the clearance ceiling.
-        return mix(-460.,height-14.*log(1.+exp((height+79.)/14.)),rise);
+        // Dunes descend to the foundation of the drowned infrastructure.
+        float descent=smoothstep(580.,960.,reclaimFront-xy.y-origin);
+        return mix(-460.,height-14.*log(1.+exp((height+79.)/14.)),rise*(1.-descent));
       }
       void main(){
         ground=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -516,5 +606,22 @@ function afterlightMaterials(T, weather) {
       }`
   });
   sand.onBeforeRender=bindShadow;
-  return { carving: material(false,true), concrete: material(false), lights: material(true), sand };
+  const foliage = new T.ShaderMaterial({
+    uniforms, side:T.DoubleSide,
+    vertexShader: 'attribute float growth; varying float plant;\n'+vertexShader.replace('void main() {','void main() { plant=growth;'),
+    fragmentShader: atmosphere + varyings + `
+      varying float plant;
+      void main(){
+        vec3 sight=world-cameraPosition;
+        float d=length(sight);
+        vec3 n=normalize(surface);
+        float sun=max(0.,dot(n,normalize(vec3(-.46,.8,.38))));
+        float fleck=texture2D(grain,panel.xz*.038+panel.y*.017).r;
+        vec3 wood=vec3(.14,.137,.114);
+        vec3 leaves=tint*(.43+.64*plant+.29*fleck);
+        vec3 color=mix(wood,leaves,step(.25,plant))*(.55+.45*sun);
+        gl_FragColor=vec4(graded(aerial(color,sight/d,d),gl_FragCoord.xy/viewport.xy),1.);
+      }`
+  });
+  return { carving: material(false,true), concrete: material(false), lights: material(true), sand, foliage };
 }

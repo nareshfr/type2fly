@@ -29,6 +29,7 @@ const Midnight = (() => {
     const lamps = Array.from({ length: 3 }, () => new T.Vector3());
     const beam = new T.Vector3();
     const uniforms = {
+      reclaimed: { value: 0 }, reclaimFront: { value: -5000 },
       velocity: { value: 0 },
       shipPosition: { value: new T.Vector3() },
       canopies: { value: [new T.Vector3(),new T.Vector3()] },
@@ -60,6 +61,7 @@ const Midnight = (() => {
       uniform vec3 pools[3], viewport, beam, apron, strengths;
       uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
       uniform float velocity, spans[2];
+      uniform float reclaimed, reclaimFront;
       uniform vec3 canopies[2];
       // Each strip represents a bank of downlights spaced at 26 m.
       // Resolve the nearest lit bay analytically, including unlit gaps.
@@ -120,8 +122,11 @@ const Midnight = (() => {
         return .18+.82*smoothstep(.79,.99,cos(clock*3.14+p.x*.15));
       }
       vec3 stable(vec3 p) { return vec3(p.x,p.y,p.z-origin); }
+      float reclaimedAt(vec3 p) {
+        return smoothstep(0.,${ReclaimedDistrict.frontEnd-ReclaimedDistrict.frontStart}.,reclaimFront-p.z);
+      }
       float amberAt(vec3 p) {
-        return smoothstep(0.,${AmberExpanse.dustEnd-AmberExpanse.dustStart}.,dustFront-p.z);
+        return smoothstep(0.,${AmberExpanse.dustEnd-AmberExpanse.dustStart}.,dustFront-p.z)*(1.-reclaimedAt(p));
       }
       const vec3 amberSun=vec3(.238,.116,-.964);
       float amberAlong(vec3 ray,float d) {
@@ -158,6 +163,9 @@ const Midnight = (() => {
         float altitude=smoothstep(-.12,.54,direction.y);
         vec3 p=stable(cameraPosition)+direction*1550.;
         float overcast=cloud(p);
+        vec3 daylight=mix(vec3(.644,.704,.751),vec3(.42,.49,.553),altitude);
+        daylight+=vec3(.24,.25,.25)*(overcast-.43);
+        if(reclaimed>=1.)return daylight;
         float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
         vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
         vec3 lilac=mix(vec3(.29,.32,.52),vec3(.017,.045,.124),altitude);
@@ -169,7 +177,7 @@ const Midnight = (() => {
         lilac*=mix(vec3(.42,.88,1.03),vec3(1.06,.71,.95),breakLight);
         lilac+=vec3(.105,.015,.048)*glow*breakLight;
         sky=mix(sky,lilac,district);
-        return (sky+glow*vec3(.117,.173,.19))*(.913+.163*overcast);
+        return mix((sky+glow*vec3(.117,.173,.19))*(.913+.163*overcast),daylight,reclaimed);
       }
       // Closest approach between the sightline and the moving light cone.
       // Limit integration to the visible segment ending at the first surface.
@@ -256,6 +264,15 @@ const Midnight = (() => {
           optical=mix(optical,dustDepth*strengths.y,amber);
           mist=mix(mist,dustColor,amber);
           sky=mix(sky,dustSky,amberAlong(ray,${AfterlightWorld.horizon}.));
+        }
+        if(reclaimed>0.){
+          float lowFog=exp(-abs(middle.y+104.+109.*(clouds-.5))*.012);
+          float basin=1.-smoothstep(-341.,-146.,endPoint.y);
+          float ravine=d*(.00055+.00132*lowFog)+.23*well*smoothstep(55.,340.,d);
+          ravine+=basin*3.3*smoothstep(190.,560.,d);
+          vec3 greyMist=mix(vec3(.345,.431,.484),sky,smoothstep(110.,1440.,d));
+          optical=mix(optical,ravine*strengths.y,reclaimed);
+          mist=mix(mist,greyMist,reclaimed);
         }
         color=mix(color,mist,1.-exp(-optical));
         return mix(color,sky,smoothstep(${AfterlightWorld.horizon-650}.,${AfterlightWorld.horizon}.,d));
@@ -373,7 +390,7 @@ const Midnight = (() => {
           light+=(2.25+.7*district)*signColors[i]*signFalloff(signLocations[i]-pos,signRadii[i]);
         }
         light+=nearHull*(vec3(.85,.09,.04)+vec3(.21,.62,.92)*velocity*.032);
-        radiance=light*fade*strengths.x*pow(1.-dust,1.65)*(1.-.42*district)*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
+        radiance=light*fade*strengths.x*(1.-reclaimed)*pow(1.-dust,1.65)*(1.-.42*district)*(closeDrop ? .151 : .103)*(.53+.47*seed.z);
       }`, `
       varying vec2 coord;
       varying vec3 radiance;
@@ -479,7 +496,7 @@ const Midnight = (() => {
       uniforms.origin.value = (world.distance-world.offset)%30720;
       uniforms.clock.value = seconds;
       dustField.visible = uniforms.dust.value > 0;
-      rain.visible = uniforms.dust.value < 1;
+      rain.visible = uniforms.dust.value < 1 && uniforms.reclaimed.value < 1;
       uniforms.beamPower.value = 0;
       glow.count = steam.count = 0;
       let strips=0;
