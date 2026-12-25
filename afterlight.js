@@ -11,8 +11,13 @@
   }
   const playing = params.get('mode') === 'play';
   const entry = playing ? null : params.get('district');
-  const amberEnabled = entry !== 'midnight';
-  const holographic = entry !== 'midnight' && entry !== 'amber';
+  const developerPreview = params.get('debug') === 'preview';
+  const previewKey = params.get('preview-district');
+  const target = developerPreview && !playing && Object.hasOwn(afterlightDistricts, previewKey)
+    ? afterlightDistricts[previewKey] : null;
+  const locked = target && params.get('lock-district') === '1' ? target : null;
+  const amberEnabled = locked ? Boolean(locked.amber) : entry !== 'midnight';
+  const holographic = locked ? Boolean(locked.holographic) : entry !== 'midnight' && entry !== 'amber';
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
   const speed = setting('speed', 24, 1, 120);
   let renderer;
@@ -88,7 +93,7 @@
         effect(beacon ? 'beacon' : tint.b > tint.r ? 'cold' : 'halo', x, y, d, radius);
       }
       mesh.count++;
-    }, (x, y, d) => group.lamps.push({ x, y, d }), section, effect,
+    }, (x, y, d) => group.lamps.push({ x, y, d }), locked ? locked.section(section) : section, effect,
       (name, ...placement) => installations.place(group, name, ...placement),
       holographic ? buildHolographicDistrict : null,
       holographic ? buildHolographicExpansion : null,
@@ -100,7 +105,8 @@
     }
   }
   const world = AfterlightWorld.create(seed, allocate, rebuild);
-  if (entry === 'amber') world.seek(AmberExpanse.preview);
+  if (target) world.seek(target.distance);
+  else if (entry === 'amber') world.seek(AmberExpanse.preview);
   let elapsed = 0;
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = playing || preference.matches;
@@ -152,14 +158,15 @@
       camera.updateProjectionMatrix();
     }
     visibleSections();
-    if (holographic) {
-      const climate = holographicClimate(world.distance);
+    const lockedClimate = locked?.climate(world.distance);
+    if (holographic || lockedClimate) {
+      const climate = lockedClimate ?? holographicClimate(world.distance);
       weather.uniforms.district.value = climate.strength;
       weather.uniforms.districtHue.value = climate.hue;
     }
     const { dustStart, dustEnd } = AmberExpanse;
-    weather.uniforms.dust.value = amberEnabled ? T.MathUtils.smoothstep(world.distance, dustStart, dustEnd) : 0;
-    weather.uniforms.dustFront.value = amberEnabled
+    weather.uniforms.dust.value = lockedClimate?.dust ? 1 : amberEnabled ? T.MathUtils.smoothstep(world.distance, dustStart, dustEnd) : 0;
+    weather.uniforms.dustFront.value = lockedClimate?.dust ? 5000 : amberEnabled
       ? T.MathUtils.clamp(world.distance-world.offset-dustStart,-5000,5000)
       : -5000;
     weather.update(world, camera, elapsed);
@@ -245,6 +252,15 @@
   });
   document.addEventListener('visibilitychange', updatePlayback);
   window.addEventListener('resize', resize);
+  if (developerPreview) {
+    afterlightPreview(params);
+    window.addEventListener('pagehide', event => {
+      if (event.persisted) return;
+      cancelAnimationFrame(frame);
+      renderer.dispose();
+      renderer.forceContextLoss();
+    });
+  }
   resize();
   updatePlayback();
 })();

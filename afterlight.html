@@ -22,6 +22,7 @@
 <script src="afterlight-installations.js" defer></script>
 <script src="afterlight-vehicle.js" defer></script>
 <script src="afterlight-play.js" defer></script>
+<script src="afterlight-preview.js" defer></script>
 <script src="afterlight.js" defer></script>
 </head>
 <body class="preview" data-afterlight-page>
@@ -46,5 +47,15 @@
   <div id="pilot-passage" aria-hidden="true"></div>
   <output id="pilot-readout"></output>
 </section>
+<aside id="district-preview" aria-label="Developer preview" hidden>
+  <label>District <select id="district-select"></select></label>
+  <button id="district-jump" type="button">Jump</button>
+  <label><input id="district-lock" type="checkbox"> Lock</label>
+  <button id="district-auto" type="button">Auto route</button>
+  <button id="district-seed" type="button">New seed</button>
+  <button id="district-ambient" type="button">Ambient</button>
+  <button id="district-hide" type="button">Hide UI (F8)</button>
+  <output aria-live="polite"></output>
+</aside>
 </body>
 </html>

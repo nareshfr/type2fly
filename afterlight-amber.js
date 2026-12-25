@@ -53,6 +53,21 @@ function buildAmberExpanse({ section, path, block, mass, box, tower, range, pick
         const length = range(3,13);
         box(end-side*length*.25,y-1,d+(i-3)*4.7,length,2,.48,rust,range(-.12,.12),side*.25);
       }
+      // The surviving edge girders and impact fan follow the direction
+      // of the failed deck. Their footings disappear into the dune.
+      for (const offset of [-11, 10]) {
+        const reach = offset < 0 ? 42 : 34;
+        box(end-side*(reach*.5-4),y-8,d+offset,reach,5.5,4,rust,0,side*.24);
+      }
+      for (let i=0;i<3;i++) {
+        const fragmentX = end+side*(42+i*31);
+        const fragmentD = d-32+i*21;
+        const height = 39 + i*6;
+        const top = -119+i*8;
+        mass('box',fragmentX,floor,top-18,fragmentD,21,13,mortar);
+        block('breach',fragmentX,top-10,fragmentD,27+i*5,height,14+i*2,
+          stone,side*.18,side*(.74+i*.14));
+      }
     }
   }
 
