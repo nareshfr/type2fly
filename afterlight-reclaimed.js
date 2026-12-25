@@ -24,12 +24,19 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
     const lip = x-side*width*.46;
     box(lip,roof+1,d,4,3,depth,rib);
     for (let i=0; i<count; i++) {
-      const at = d+depth*((i+.5)/count-.5);
-      tree(x+side*range(-width*.39,-width*.06),roof,at,range(19,33),range(23,38));
-      tree(x+side*range(-width*.23,width*.4),roof,at-7,range(5,11),range(12,22));
-      tree(lip+side*5,roof+2,at+4,range(2,5),range(5,11));
-      const fall = range(12,36);
-      block('vine',lip-side*2.6,roof-fall/2+2,at+range(-8,8),range(6,12),fall,7,leaf());
+      const at = d+depth*((i+.5)/count-.5)+Math.sin(i*2.4+d)*6;
+      const trunk=x+side*range(-width*.32,-width*.07);
+      const height=range(19,33), crown=range(23,38);
+      // Raised beds survive beside the former parapet. The trunk starts
+      // slightly inside the bed so the exposed roots meet the surface.
+      box(trunk,roof+.52,at,Math.min(19,crown*.61),1.5,13,recess,side*.07);
+      tree(trunk,roof+1.16,at,height,crown);
+      tree(x+side*range(-width*.23,width*.4),roof-.13,at-7,range(5,11),range(12,22));
+      tree(lip+side*3,roof+2.37,at+4,range(2,5),range(5,11));
+      const fall = range(14,44);
+      const outer=x-side*width*.5;
+      const trail=at+range(-8,8);
+      block('vine',outer+side*.45,roof-fall/2+2.6,trail,range(9,15),fall,4.2,leaf(),Math.PI/2);
     }
     box(x+side*width*.23,roof+4,d+depth*.2,11,8,11,metal);
     for(let i=0;i<4;i++) box(x+side*width*.23,roof+1.8+i*1.35,d+depth*.2+5.6,8,.45,1.5,recess);
@@ -102,7 +109,9 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
         const length=range(7,19);
         if(!connected)box(tip-side*length*.43,y-3,d+(i-2.5)*4.4,length,.85,.9,metal,0,side*.36);
         const fall=range(12,39);
-        block('vine',tip+side*(10+i*21),y+4-fall/2,d+15,range(6,12),fall,6,leaf());
+        const at=tip+side*(10+i*21+4*Math.sin(i*2.7));
+        const edge=d+(i%3===0?-14.2:14.2);
+        block('vine',at,y+4.9-fall/2,edge,range(8,15),fall,4.5,leaf());
       }
       tree(x+side*10,y+5,d,range(11,17),range(14,18));
     }
