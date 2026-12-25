@@ -23,6 +23,7 @@ function createAfterlightPlay(craft, resetWorld, playback, redraw) {
   const readout=document.querySelector('#pilot-readout');
   const entry=document.querySelector('#pilot-entry');
   const restart=document.querySelector('#pilot-restart');
+  const testing=document.querySelector('#district-testing');
   restart.hidden=true;
   let status='ready', signal=0, cursor=0, correct=0, errors=0, streak=0;
   let time=0, recent=[], mistake=false, lastGood=0, energy=74, speed=0, lift=0, wpm=0;
@@ -46,6 +47,7 @@ function createAfterlightPlay(craft, resetWorld, playback, redraw) {
   }
   function visibility() {
     hud.hidden=status!=='running';
+    testing.hidden=status!=='ready';
     restart.hidden=status!=='paused';
     panel.hidden=status==='running';
     playback(status!=='running');

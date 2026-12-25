@@ -11,11 +11,9 @@
   }
   const playing = params.get('mode') === 'play';
   const entry = playing ? null : params.get('district');
-  const developerPreview = params.get('debug') === 'preview';
-  const previewKey = params.get('preview-district');
-  const target = developerPreview && !playing && Object.hasOwn(afterlightDistricts, previewKey)
+  const previewKey = params.get('test-district');
+  const locked = !playing && Object.hasOwn(afterlightDistricts, previewKey)
     ? afterlightDistricts[previewKey] : null;
-  const locked = target && params.get('lock-district') === '1' ? target : null;
   const amberEnabled = locked ? Boolean(locked.amber) : entry !== 'midnight';
   const holographic = locked ? Boolean(locked.holographic) : entry !== 'midnight' && entry !== 'amber';
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
@@ -42,6 +40,7 @@
   const { concrete, lights, sand, carving } = afterlightMaterials(T, weather);
 
   const displaysEnabled = params.get('displays') !== '0';
+  let waitingForPreview = Boolean(locked);
   const installations = afterlightInstallations(T, weather, draw, holographic);
 
   function allocate() {
@@ -104,9 +103,8 @@
       mesh.computeBoundingSphere();
     }
   }
-  const world = AfterlightWorld.create(seed, allocate, rebuild);
-  if (target) world.seek(target.distance);
-  else if (entry === 'amber') world.seek(AmberExpanse.preview);
+  const initialDistance = locked?.distance ?? (entry === 'amber' ? AmberExpanse.preview : 0);
+  const world = AfterlightWorld.create(seed, allocate, rebuild, initialDistance);
   let elapsed = 0;
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = playing || preference.matches;
@@ -139,6 +137,7 @@
     }
   }
   function draw() {
+    if (waitingForPreview) return;
     const here = world.point(0), gaze = world.point(100);
     camera.position.set(here.x, here.y, -world.offset);
     camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
@@ -220,7 +219,7 @@
     cancelAnimationFrame(frame);
     previous = undefined;
     pause.textContent = paused ? 'Resume' : 'Pause';
-    if (!paused && !document.hidden) frame = requestAnimationFrame(tick);
+    if (!waitingForPreview && !paused && !document.hidden) frame = requestAnimationFrame(tick);
   }
 
   if (params.has('debug')) {
@@ -252,15 +251,22 @@
   });
   document.addEventListener('visibilitychange', updatePlayback);
   window.addEventListener('resize', resize);
-  if (developerPreview) {
-    afterlightPreview(params);
+  if (playing) addAfterlightDistrictLinks();
+  if (locked) {
+    document.querySelector('.preview-controls a').href = 'afterlight.html?mode=play';
     window.addEventListener('pagehide', event => {
       if (event.persisted) return;
       cancelAnimationFrame(frame);
       renderer.dispose();
       renderer.forceContextLoss();
     });
+    installations.ready.then(() => {
+      waitingForPreview = false;
+      resize();
+      updatePlayback();
+    });
+  } else {
+    resize();
+    updatePlayback();
   }
-  resize();
-  updatePlayback();
 })();

@@ -5,7 +5,7 @@
 // from streamed section IDs to its existing compositions.
 const afterlightDistricts = {
   holographic: {
-    label: 'Holographic District',
+    label: 'Holographic',
     holographic: true,
     distance: 0,
     section(id) {
@@ -29,13 +29,13 @@ const afterlightDistricts = {
     }
   },
   midnight: {
-    label: 'Midnight District',
+    label: 'Midnight',
     distance: 9420,
     section: id => id < 19 ? 19 + ((id % 7 + 7) % 7) : id,
     climate: () => ({ strength: 0, hue: 0 })
   },
   amber: {
-    label: 'Amber Wasteland',
+    label: 'Amber',
     amber: true,
     distance: 13300,
     section: id => Math.max(AmberExpanse.firstSection, id),
@@ -43,58 +43,14 @@ const afterlightDistricts = {
   }
 };
 
-function afterlightPreview(params) {
-  const panel = document.querySelector('#district-preview');
-  const select = panel.querySelector('select');
-  const lock = panel.querySelector('#district-lock');
-  const key = params.get('preview-district') ?? params.get('district');
+function addAfterlightDistrictLinks() {
+  const testing = document.querySelector('#district-testing');
+  const choices = testing.querySelector('nav');
   for (const [id, district] of Object.entries(afterlightDistricts)) {
-    select.add(new Option(district.label, id));
+    const link = document.createElement('a');
+    link.href = 'afterlight.html?test-district=' + encodeURIComponent(id);
+    link.textContent = district.label;
+    choices.append(link);
   }
-  if (Object.hasOwn(afterlightDistricts, key)) select.value = key;
-
-  lock.checked = params.get('lock-district') === '1';
-  function open(district, seed = params.get('seed')) {
-    const next = new URL(location.href);
-    next.searchParams.delete('mode');
-    next.searchParams.delete('district');
-    next.searchParams.delete('preview-district');
-    next.searchParams.delete('lock-district');
-    if (district) {
-      next.searchParams.set('preview-district', district);
-      if (lock.checked) next.searchParams.set('lock-district', '1');
-    }
-    if (seed !== null) next.searchParams.set('seed', seed);
-    // A new document owns the renderer, texture callbacks, animation
-    // loop and pool. The old document cannot render into the new scene.
-    location.replace(next);
-  }
-
-  select.addEventListener('change', () => open(select.value));
-  panel.querySelector('#district-jump').onclick = () => open(select.value);
-  lock.onchange = () => open(select.value);
-  panel.querySelector('#district-auto').onclick = () => {
-    lock.checked = false;
-    open(select.value);
-  };
-  panel.querySelector('#district-seed').onclick = () => {
-    const seed = Number(params.get('seed') ?? 658);
-    const fresh = (seed + 1 + Math.floor(Math.random() * 0xffffffff)) >>> 0;
-    open(select.value, String(fresh));
-  };
-  const ambient = panel.querySelector('#district-ambient');
-  ambient.hidden = params.get('mode') !== 'play';
-  ambient.onclick = () => open(Object.hasOwn(afterlightDistricts, key) ? key : null);
-
-  function toggleInterface() {
-    document.body.classList.toggle('afterlight-clean');
-  }
-  panel.querySelector('#district-hide').onclick = toggleInterface;
-  window.addEventListener('keydown', event => {
-    if (event.key !== 'F8' || event.repeat) return;
-    event.preventDefault();
-    toggleInterface();
-  });
-  panel.querySelector('output').textContent = lock.checked ? 'District locked' : 'Automatic route';
-  panel.hidden = false;
+  testing.hidden = false;
 }

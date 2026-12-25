@@ -215,3 +215,11 @@ The earlier extended capture (`after`, before the short-window and road fixes) y
 - Mode, district and seed changes create a fresh document and renderer. The outgoing debug page disposes its renderer and releases the WebGL context when it leaves without being cached. Each new page starts with its own terrain pool, uniforms, weather and lighting. F8 restores the interface after a clean capture.
 - Chrome exercised all three district jumps, both ends of the lock and automatic route flow, seed regeneration, switching from the typing page to ambient, and the screenshot toggle. Locked Holographic seeks out to 960 km kept ten slots. Renderer counts plateaued after warm-up at 23 geometries, 11 textures and 13 programs in that preview sample. Locked Amber retained dust with zero signage lights at 480 km. All four Node suites passed.
 - Continued work on Amber's broken causeway. Exposed girders project out of the failed deck and a fan of tilted concrete fragments sits against the dune below. The new pieces do not consume the section's random stream. Captured the updated scene from the ambient camera. [Causeway detail](docs/validation/amber/causeway-detail.jpg)
+
+### District Testing on the Afterlight start screen
+
+The previous controls required a special debug URL and a separate lock action. Reproduced the missing controls by entering Afterlight from the main selector in the browser. The start screen now lists Holographic, Midnight and Amber directly below Ambient preview. Reclaimed and Whiteout have no implemented generators on this branch.
+
+A district button initializes the existing section pool at that district's entry distance and locks generation and weather to its district profile. The first rendered frame waits for the bundled artwork. Home returns to the Afterlight start screen. The regular Ambient preview link still follows the automatic route.
+
+Clicked all three links in the running app and visually checked the opening views. Holographic showed the cyan Pelagia and pink Vesper installations. Midnight showed dark towers and rain. Amber showed the collapsed archive, dunes and orange dust. Also clicked Home, Ambient preview and Start run. Added a regression check for initial pool allocation and district selection at seeks up to 960 km. All four Node suites passed.

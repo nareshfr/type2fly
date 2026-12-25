@@ -236,6 +236,30 @@ desertWorld.seek(480000);
 desertWorld.seek(31*L);
 assert.equal(snapshot(desertWorld),ruins);
 console.log('Amber transition, ruins and clearance passed across 200 seeds');
+const previewSource = fs.readFileSync(__dirname + '/../afterlight-preview.js', 'utf8');
+const previews = vm.runInNewContext(source + '\n' + previewSource + '\nafterlightDistricts');
+for (const preview of Object.values(previews)) {
+  const buildPreview = (slot, path, random, id) => inspect(
+    slot, path, random, preview.section(id),
+    preview.holographic ? district : null,
+    preview.holographic ? expansion : null,
+    preview.amber ? amber : null
+  );
+  const locked = World.create(658, allocate, buildPreview, preview.distance);
+  assert.equal(locked.distance, preview.distance);
+  assert.equal(locked.builds, 10);
+  for (const distance of [locked.distance, 48000, 480000, 960000]) {
+    locked.seek(distance);
+    assert.equal(locked.slots.length, 10);
+    for (const slot of locked.slots) {
+      assert.equal(slot.data.blocks.some(block => block[0] === 'sand'), Boolean(preview.amber));
+    }
+    const air = preview.climate(distance);
+    assert.equal(Boolean(air.dust), Boolean(preview.amber));
+    assert.equal(air.strength > 0, Boolean(preview.holographic));
+  }
+}
+console.log('District previews start in place and retain their layouts and climate at long distances');
 const world = World.create(658, allocate, inspect);
 const original = snapshot(world);
 const pool = world.slots.map(slot => slot.data);

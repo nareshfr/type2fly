@@ -60,7 +60,7 @@ const AfterlightWorld = (() => {
     return { sample, envelope };
   }
 
-  function create(seed, allocate, rebuild) {
+  function create(seed, allocate, rebuild, initialDistance = 0) {
     const slots = Array.from({ length: count }, () => ({ data: allocate() }));
     const at = id => slots[((id % count) + count) % count];
     let current, offset, builds = 0;
@@ -91,7 +91,7 @@ const AfterlightWorld = (() => {
       const pace = .86 + .28 * here.openness;
       seek(current * length + offset + seconds * speed * pace / slope);
     }
-    seek(0);
+    seek(initialDistance);
     return {
       slots, point, advance, seek,
       get distance() { return current * length + offset; },

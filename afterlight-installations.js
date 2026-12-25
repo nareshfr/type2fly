@@ -17,6 +17,7 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     orrery: [.40, .83, .91, 186]
   };
 
+  const pendingArt = [];
   function plate(name, width, height, layout) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -40,8 +41,15 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     paint();
     if (name) {
       const art = new Image();
-      art.onload = () => { paint(art); onReady(); };
-      art.src = afterlightCampaigns[name] || projectionPlates[name] || holographicCampaigns[name];
+      pendingArt.push(new Promise(resolve => {
+        art.onload = () => {
+          paint(art);
+          resolve();
+          onReady();
+        };
+        art.onerror = () => resolve();
+        art.src = afterlightCampaigns[name] || projectionPlates[name] || holographicCampaigns[name];
+      }));
     }
     return tex;
   }
@@ -348,5 +356,5 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     signCount.value = count;
   }
 
-  return { allocate, reset, place, update };
+  return { allocate, reset, place, update, ready: Promise.all(pendingArt) };
 }
