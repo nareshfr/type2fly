@@ -29,6 +29,8 @@ const Midnight = (() => {
     const lamps = Array.from({ length: 3 }, () => new T.Vector3());
     const beam = new T.Vector3();
     const uniforms = {
+      falls: { value: new Float32Array(12*4) }, heights: { value:new Float32Array(12) },
+      fallCount:{value:0},
       reclaimed: { value: 0 }, reclaimFront: { value: -5000 },
       velocity: { value: 0 },
       shipPosition: { value: new T.Vector3() },
@@ -62,6 +64,9 @@ const Midnight = (() => {
       uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
       uniform float velocity, spans[2];
       uniform float reclaimed, reclaimFront;
+      uniform vec4 falls[12];
+      uniform float heights[12];
+      uniform int fallCount;
       uniform vec3 canopies[2];
       // Each strip represents a bank of downlights spaced at 26 m.
       // Resolve the nearest lit bay analytically, including unlit gaps.
@@ -122,6 +127,12 @@ const Midnight = (() => {
         return .18+.82*smoothstep(.79,.99,cos(clock*3.14+p.x*.15));
       }
       vec3 stable(vec3 p) { return vec3(p.x,p.y,p.z-origin); }
+      float sunPatch(vec3 p){
+        vec3 q=stable(p);
+        float bank=sin(q.z*.00327249235+q.x*.004+clock*.037-1.3);
+        float sky=textureLod(grain,vec2(q.x+.22*q.y+clock*2.,q.z)/30720.,.45).r;
+        return smoothstep(-.47,.9,bank)*smoothstep(.14,.73,sky);
+      }
       float reclaimedAt(vec3 p) {
         return smoothstep(0.,${ReclaimedDistrict.frontEnd-ReclaimedDistrict.frontStart}.,reclaimFront-p.z);
       }
@@ -165,6 +176,11 @@ const Midnight = (() => {
         float overcast=cloud(p);
         vec3 daylight=mix(vec3(.731,.783,.839),vec3(.533,.603,.681),altitude);
         daylight+=vec3(.24,.25,.25)*(overcast-.43);
+        if(reclaimed>0.){
+          float gap=sunPatch(cameraPosition+direction*220.);
+          float halo=exp(-3.9*length(direction.xy-vec2(-.27,.25)));
+          daylight+=vec3(.53,.391,.21)*halo*gap;
+        }
         if(reclaimed>=1.)return daylight;
         float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
         vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
@@ -217,6 +233,12 @@ const Midnight = (() => {
         vec2 p=uv-.5;
         float grainValue=texture2D(grain,gl_FragCoord.xy/256.).a-.5;
         color*=1.-(.32+.43*district)*dot(p,p);
+        if(reclaimed>0.){
+          // Existing materials work in display space. Open the toe slightly
+          // below the deep shade, and lift overcast midtones independently.
+          vec3 film=color*(1.15-.25*exp(-color*5.))-vec3(.018,.012,.006);
+          color=mix(color,max(vec3(.025,.039,.041),film),reclaimed);
+        }
         // Gentle shoulder retains amber highlights instead of clipping them.
         vec3 bright=max(color-.68,0.);
         return min(color,.68)+bright/(1.+bright*2.6)+grainValue*.012;
@@ -273,15 +295,16 @@ const Midnight = (() => {
           float shelfY=-21.+(drift-.5)*84.+(clouds-.5)*108.;
           float pool=exp(-abs(endPoint.y-shelfY)*.026);
           float low=1.-smoothstep(-68.,48.,endPoint.y);
-          float ravine=d*(.00116+.00085*clouds+.00047*low-.00062*opening);
-          ravine+=smoothstep(74.,460.,d)*pool*(.36+1.1*drift)*(1.-.84*opening);
-          ravine+=low*.76*(1.-opening)*smoothstep(115.,380.,d);
+          float ravine=d*(.00103+.00072*clouds+.00035*low-.00055*opening+.00075*ceiling);
+          ravine+=smoothstep(112.,540.,d)*pool*(.32+1.5*drift)*(1.-.84*opening);
+          ravine+=low*.63*(1.-opening)*smoothstep(155.,525.,d);
           ravine*=smoothstep(-25.,225.,d);
-          vec3 greyMist=mix(vec3(.46,.555,.627),sky,smoothstep(210.,1280.,d));
+          vec3 greyMist=mix(vec3(.385,.513,.59),sky,smoothstep(225.,1430.,d));
           greyMist+=pool*.073;
           // Short light integration along the visible segment. Only gaps
           // in the cloud cover and the cached shadow map admit shafts.
-          if(opening>.62){
+          float sun=sunPatch(cameraPosition+ray*min(270.,d));
+          if(sun>.04){
             float rays=0.;
             for(int i=0;i<5;i++){
               vec3 at=cameraPosition+ray*min(410.,d)*(.1+float(i)*.2);
@@ -289,7 +312,7 @@ const Midnight = (() => {
               float gap=textureLod(grain,uv/vec2(6920.,7680.),.5).b;
               rays+=smoothstep(.51,.84,gap)*visibleSky(at);
             }
-            greyMist+=vec3(.108,.102,.077)*rays*(opening-.62);
+            greyMist+=vec3(.153,.122,.075)*rays*(sun-.04);
           }
           optical=mix(optical,ravine*strengths.y,reclaimed);
           mist=mix(mist,greyMist,reclaimed);
@@ -513,6 +536,21 @@ const Midnight = (() => {
         shadow.needsUpdate = true;
         builds = world.builds;
       }
+      let count=0;
+      for(const {data} of world.slots){
+        if(!data.visible || camera.position.z-data.position.z>1160)continue;
+        for(const f of data.falls){
+          const z=data.position.z+f.z;
+          if(camera.position.z-z>1120 || z-camera.position.z>100)continue;
+          const sites=uniforms.falls.value;
+          sites[4*count]=f.x;
+          sites[4*count+1]=f.y;
+          sites[4*count+2]=z;
+          sites[4*count+3]=f.w;
+          uniforms.heights.value[count++]=f.h;
+        }
+      }
+      uniforms.fallCount.value=count;
       uniforms.origin.value = (world.distance-world.offset)%30720;
       uniforms.clock.value = seconds;
       dustField.visible = uniforms.dust.value > 0;

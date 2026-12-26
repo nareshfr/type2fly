@@ -121,7 +121,7 @@ function afterlightShapes(T) {
   const cube = new T.BoxGeometry(1, 1, 1);
   return {
     ...amberStonework(T),
-    ...reclaimedGrowth(T),
+    ...reclaimedGrowth(T), cascade: reclaimedCascade(T),
     box: cube, light: cube, fitting: cube,
     relay: loft([[0,.86],[.5,.66],[.69,.46],[.78,.46],[.84,.69],[.98,.82],[1,.9]],false,true),
     sand, flood: new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
@@ -256,43 +256,69 @@ function afterlightMaterials(T, weather) {
       return color;
     }
     vec3 reclaimedConcrete(vec3 n, vec3 eye, vec2 uv, float shade, float detail) {
-      // Preserve the panel grid, offset weathering across repeated parts.
-      vec2 plane=uv+extent.xy*1.71+extent.z*.449;
-      vec2 broad=texture2D(grain,plane*vec2(.00018,.00012)).rg;
-      vec3 wear=texture2D(grain,plane*vec2(.0011,.00059)).rgb;
-      vec3 pores=texture2D(grain,plane*.012).rgb;
-      float fleck=texture2D(grain,plane*.042).a;
-      float roof=smoothstep(.62,.92,n.y);
+      // One metre scale across neighbouring pours. The texture periods on
+      // the longitudinal axis divide the 30,720 m world-origin cycle.
+      vec3 q=stable(world);
+      vec2 p=abs(n.y)>.66?q.xz:vec2(abs(n.x)>abs(n.z)?q.z:q.x,q.y);
+      vec3 strata=texture2D(grain,p/15360.).rgb;
+      vec3 bloom=texture2D(grain,p/3840.+strata.rg*.005).rgb;
+      vec3 wear=texture2D(grain,p/960.+bloom.xy*.003).rgb;
+      vec3 grit=texture2D(grain,p/240.).rgb;
+      vec3 pores=texture2D(grain,p/60.).rgb;
+      float chip=dot(wear+grit-.99,vec3(.31,.23,.26));
+      float roof=smoothstep(.65,.95,n.y);
       float drop=max(0.,extent.y*.5-panel.y);
-      float rim=exp(-drop*.14);
-      float base=exp(-abs(world.y+57.)*.06);
-      vec2 joint=abs(fract(uv/vec2(6.8,4.25)+.5)-.5);
-      float seam=1.-smoothstep(.003,.034,min(joint.x,joint.y));
-      float chipped=seam*smoothstep(.48,.88,pores.r*.63+wear.b*.37);
-      float streak=texture2D(grain,plane*vec2(.007,.00019)).g;
-      float runoff=texture2D(grain,plane*vec2(.024,.00038)).b;
-      float wet=smoothstep(.35,.85,streak*.31+runoff*.22+wear.b*.28+broad.r*.24+
-        rim*.14+base*.19)*(1.-roof*.46);
-      float crack=abs(fract((uv.x+uv.y*.34+wear.g*3.+pores.r*.48)/19.)-.5);
-      float split=(1.-smoothstep(.001,.011,crack))*smoothstep(.46,.64,broad.y);
-      float dirt=smoothstep(.36,.78,wear.r*.46+pores.g*.29+broad.g*.34);
-      float moss=smoothstep(.51,.79,dirt*.49+wet*.23+pores.r*.16+seam*.078+
-        roof*.19+rim*.09+base*.16);
+      float rim=exp(-drop*.23);
+      float waterline=exp(-abs(world.y+57.+chip*2.)*.29);
+      float wash=0.;
+      for(int i=0;i<fallCount;i++){
+        vec4 site=falls[i];
+        vec3 v=world-site.xyz;
+        float reach=length(v.xz*vec2(1.,.61));
+        wash=max(wash,(1.-smoothstep(site.w*.26,site.w*.82+7.,reach))
+           *(1.-smoothstep(0.,7.,v.y-heights[i])));
+      }
+      vec2 run=texture2D(grain,p/mix(vec2(480.,7680.),vec2(960.),roof)).gb;
+      float leak=texture2D(grain,p/mix(vec2(120.,3840.),vec2(240.),roof)).r;
+      float stain=run.r*.32+leak*.18+bloom.b*.24+strata.g*.26;
+      float wet=smoothstep(.39,.73,stain+.18*rim+.38*waterline+
+        wash*.37+.07*(1.-shade)+.08*chip);
+      // Damaged construction joints, stress fractures and lime efflorescence.
+      vec2 seamUV=uv/vec2(13.2,7.45)+.5;
+      seamUV.x+=.43*floor(seamUV.y);
+      vec2 line=abs(fract(seamUV)-.5)*vec2(13.2,7.45);
+      float seam=(1.-smoothstep(.015,.14,min(line.x,line.y)+chip*.11))*
+        smoothstep(.17,.77,bloom.g+.23*chip);
+      float fault=abs(bloom.r-.45+wear.b*.12+chip*.09);
+      float split=(1.-smoothstep(.002,.017,fault))*smoothstep(.49,.81,strata.b);
+      float dirt=smoothstep(.23,.76,bloom.r*.39+wear.g*.22+strata.b*.39+.28*chip);
+      float growth=dirt*.32+wet*.28+grit.g*.13+wear.r*.13+strata.g*.16+
+        rim*.11+waterline*.19+roof*.13+.11*(seam+split);
+      float moss=smoothstep(.68,.85,growth);
       float recess=1.-smoothstep(.22,.32,tint.b);
       float rust=step(tint.b+.023,tint.r)*recess;
       float glass=step(tint.r+.023,tint.b)*recess;
-      float stone=.63+.26*broad.x+.23*wear.g+.18*pores.r+.1*fleck;
-      vec3 baseColor=tint*stone*(1.-.39*wet-.21*dirt-.18*roof);
-      baseColor+=rust*wear.r*vec3(.13,.049,.013);
-      baseColor=mix(baseColor,vec3(.205,.255,.112)*(.5+.48*wear.b+.64*pores.g),moss*(1.-glass));
-      vec3 normal=normalize(n+detail*(pores-.5)*(.18+.17*moss));
-      float sun=max(0.,dot(normal,normalize(vec3(-.62,.76,.42))));
-      float ao=(1.-detail*(.42*seam+.35*split-.19*chipped))*(.76+.24*smoothstep(-.7,.4,n.y));
-      float gloss=clamp(.11+wet*.36+rust*.21+glass*.43-moss*.48,0.,1.);
-      float fresnel=pow(1.-abs(dot(normal,eye)),3.);
-      float reflection=gloss*(.055+.36*fresnel)*(.35+.77*roof+.34*glass);
-      vec3 light=vec3(.427,.46,.48)+max(0.,normal.y)*.24+vec3(.71,.68,.61)*sun;
-      return (baseColor*light+reflection*vec3(.71,.8,.86))*ao*(.51+.49*shade);
+      float rough=clamp(.87+.23*chip-.38*wet-.49*glass+.25*moss,.13,1.);
+      float rock=.54+.31*strata.r+.24*bloom.g+.19*wear.r+.15*grit.r+.13*pores.g;
+      vec3 base=tint*rock*(1.-.43*wet-.23*dirt-.13*roof);
+      base+=vec3(.18,.079,.027)*(rust*bloom.b+smoothstep(.68,.88,stain)*rim);
+      base+=vec3(.13,.12,.098)*smoothstep(.63,.91,run.g)*wet*wear.b;
+      vec3 lichen=mix(vec3(.081,.115,.059),vec3(.39,.422,.184),.53*wear.b+.47*grit.g);
+      base=mix(base,lichen,moss*(1.-glass)*.91);
+      vec3 bound=extent*.5-abs(panel);
+      float edge=min(max(bound.x,bound.y),min(max(bound.y,bound.z),max(bound.x,bound.z)));
+      float bevel=1.-smoothstep(.0,.29,max(0.,edge+chip*.23));
+      vec3 normal=normalize(n+detail*((grit+pores-1.)*(.17+.25*moss)+bevel*.46*sign(panel)));
+      float facing=max(0.,dot(normal,normalize(vec3(-.59,.73,.41))));
+      float shelter=.67+.33*smoothstep(-.9,.37,n.y);
+      float ao=(1.-detail*(.30*seam+.53*split+.22*bevel*wet))*shelter;
+      float fresnel=pow(1.-min(1.,abs(dot(normal,eye))),4.);
+      float sheen=(1.-rough)*(.042+.34*fresnel)*(.36+.84*roof+.38*glass);
+      float sun=sunPatch(world)*shade;
+      vec3 light=vec3(.405,.468,.521)+max(0.,normal.y)*.19+vec3(.64,.60,.51)*facing;
+      light*=.51+.52*shade;
+      light+=vec3(.76,.606,.385)*sun*(.23+.88*facing);
+      return (base*light+sheen*vec3(.71,.8,.86))*ao;
     }
     vec3 facade(vec3 eye) {
       vec3 n = normalize(surface);
@@ -558,32 +584,63 @@ function afterlightMaterials(T, weather) {
       }`
   });
   sand.onBeforeRender=bindShadow;
-  // Reuse the sun's orthographic depth map as a height field. Sample the
-  // reflected direction above the canal for a soft silhouette of the quays.
   const flood=new T.ShaderMaterial({
     uniforms,vertexShader,
     fragmentShader: atmosphere+varyings+`
+      uniform sampler2D mirrorMap;
+      uniform mat4 mirrorMatrix;
+      uniform float mirrorStrength;
       void main(){
         vec3 sight=world-cameraPosition;
         float d=length(sight);
         vec3 ray=sight/d;
         vec2 p=stable(world).xz;
-        vec2 wave=texture2D(grain,p/vec2(1380.,240.)+clock*vec2(.003,.008)).rg-.5;
-        wave+=.51*(texture2D(grain,p/vec2(640.,120.)-vec2(.006,.012)*clock).bg-.5);
-        vec3 bounce=reflect(ray,normalize(vec3(wave.x*.074,1.,wave.y*.13)));
-        float reflection=0.;
-        for(int i=1;i<=9;i++){
-          float stepIndex=float(i)+wave.x*.94+wave.y*.48;
-          float t=stepIndex*stepIndex*3.6;
-          vec3 at=world+bounce*t;
-          float cover=1.-visibleSky(at+vec3(.22*(at.y-world.y),0.,0.));
-          reflection=mix(reflection,1.,cover*(1.-t*.0025)*.49);
+        vec2 swell=texture2D(grain,p/vec2(5270.,1920.)+clock*vec2(.0007,-.0017)).rg-.5;
+        vec2 wave=texture2D(grain,p/vec2(1450.,480.)+swell*.002+clock*vec2(.003,.004)).rg-.5;
+        wave+=.49*(texture2D(grain,p/vec2(540.,120.)-vec2(.004,.009)*clock).bg-.5);
+        wave+=.41*swell;
+        wave+=.27*(texture2D(grain,p/vec2(130.,60.)-clock*vec2(.01,.023)).ra-.5);
+        float foam=0.;
+        float whitewater=0.;
+        for(int i=0;i<fallCount;i++){
+          vec4 site=falls[i];
+          if(site.y>-58.)continue;
+          vec2 delta=world.xz-site.xz;
+          float radius=length(delta*vec2(.6,1.));
+          float impact=exp(-radius*3./site.w);
+          float ripples=sin(radius*2.4-clock*5.+6.*wave.x+5.*swell.y);
+          wave+=normalize(delta+.002)*ripples*sqrt(impact);
+          // Reflected sheet. Intersect the reflected view with the drop,
+          // with the same moving surface distortion as the surrounding walls.
+          float reach=delta.y/max(.01,-ray.z);
+          float h=reach*(-ray.y+wave.y*.18);
+          float x=delta.x+reach*(ray.x+.043*wave.x);
+          whitewater+=step(0.,reach)*step(0.,h)*(1.-smoothstep(.73,1.,h/heights[i]))*
+            (1.-smoothstep(.17,.48,abs(x)/site.w));
+          foam+=impact*(1.41+wave.r*.91)+.11*sqrt(impact)*ripples;
         }
-        float sheen=.41+.48*pow(1.-abs(ray.y),3.);
-        vec3 water=mix(vec3(.079,.15,.141),skyColor(bounce),sheen*(1.-.88*reflection));
-        water*=.72+.28*visibleSky(world)+.09*wave.x;
+        float shade=visibleSky(world);
+        vec3 n=normalize(vec3(wave.x*.074,1.,wave.y*.145));
+        vec3 bounce=reflect(ray,n);
+        vec3 sky=skyColor(bounce);
+        vec3 reflected=sky;
+        if(mirrorStrength>0.){
+          vec4 q=mirrorMatrix*vec4(world,1.);
+          vec2 uv=q.xy/q.w*.5+.5;
+          vec2 offset=(wave+vec2(.31*swell.x,.11))*vec2(.014,.065);
+          vec3 walls=texture2D(mirrorMap,uv+offset).rgb;
+          float visible=1.-smoothstep(602.,916.,d);
+          reflected=mix(sky,walls,visible*mirrorStrength);
+        }else reflected*=.44+.56*shade;
+        reflected=mix(reflected,vec3(.688,.76,.79),min(.79,whitewater*.69));
+        float fresnel=pow(1.-max(0.,dot(n,-ray)),4.);
+        float glint=pow(max(0.,dot(bounce,normalize(vec3(-.25,.37,-1.)))),45.);
+        vec3 water=mix(vec3(.033,.127,.119),reflected,.23+.67*fresnel);
+        water=water*(.58+.42*shade)+glint*sunPatch(world)*vec3(.54,.45,.33)*shade;
+        water=mix(water,vec3(.76,.844,.82),clamp(foam,0.,.92));
         gl_FragColor=vec4(graded(aerial(water,ray,d),gl_FragCoord.xy/viewport.xy),1.);
-      }`
+      }
+`
   });
   flood.onBeforeRender=bindShadow;
   const foliage = reclaimedFoliage(T,weather,varyings,vertexShader);

@@ -10,6 +10,7 @@ const [World, build, capacity, district, expansion, climate, route, amber, amber
 const shapes = vm.runInNewContext(
   fs.readFileSync(__dirname + '/../assets/three.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-world.js', 'utf8') + '\n' +
+  fs.readFileSync(__dirname + '/../afterlight-water.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-grove.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-architecture.js', 'utf8') +
   '\nafterlightShapes(THREE)', { console });
@@ -18,6 +19,15 @@ for (const [name, geometry] of Object.entries(shapes)) {
   const { position, normal } = geometry.attributes;
   assert.ok(position.count > 0 && position.count === normal.count, name);
   assert.ok(position.array.every(v => Math.abs(v) <= .500001), name + ' exceeds unit bounds');
+  if (name==='cascade') {
+    const { sheet, uv }=geometry.attributes;
+    assert.equal(sheet.count, position.count);
+    for(let i=0;i<sheet.count;i++){
+      if(sheet.getX(i)>=2)continue;
+      const t=uv.getY(i);
+      assert.ok(Math.abs(position.getY(i)-(.5-t*t))<1e-6);
+    }
+  }
   if (geometry.attributes.growth) {
     const { uv, growth } = geometry.attributes;
     assert.equal(uv.count, position.count);
@@ -260,6 +270,10 @@ for (const preview of Object.values(previews)) {
   assert.equal(locked.distance, preview.distance);
   assert.equal(locked.builds, 10);
   const initial = snapshot(locked);
+  const opening=locked.slots.flatMap(slot=>slot.data.blocks);
+  for(const kind of ['banyan','elder','wallRoot','cascade']){
+    assert.equal(opening.some(block=>block[0]===kind),Boolean(preview.reclaimed),kind);
+  }
   for (const distance of [locked.distance, 48000, 480000, 960000]) {
     locked.seek(distance);
     assert.equal(locked.slots.length, 10);
@@ -273,6 +287,14 @@ for (const preview of Object.values(previews)) {
         assert.equal(d - span / 2, 0);
         assert.equal(d + span / 2, L);
         assert.ok(slot.data.blocks.some(block => block[0] === 'scrub'));
+        const drops=slot.data.blocks.filter(block=>block[0]==='cascade');
+        for(const [,x,centre,z,,height,depth] of drops){
+          assert.ok(centre-height/2>=y-1e-6,'drop extends under flooded ground');
+          const sill=z+depth/2, lip=centre+height/2;
+          assert.ok(slot.data.blocks.some(([kind,u,v,t,w,h,l])=>
+            kind==='box' && Math.abs(u-x)<=w/2 && Math.abs(t-sill)<=l/2+1 &&
+            Math.abs(v+h/2-lip)<.5),'missing architectural sill');
+        }
       }
     }
     assert.equal(locked.slots.some(slot => slot.data.blocks.some(block => block[0]==='tree')),Boolean(preview.reclaimed));

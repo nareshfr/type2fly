@@ -40,6 +40,9 @@
   );
   const { concrete, lights, sand, carving, foliage, flood } = afterlightMaterials(T, weather);
 
+  const cascade=reclaimedCascadeMaterial(T,weather);
+  const mirror=reclaimedMirror(T,renderer,scene,weather,quality);
+  let mirrorCalls=0, mirrorTriangles=0;
   const displaysEnabled = params.get('displays') !== '0';
   let waitingForPreview = Boolean(locked);
   const installations = afterlightInstallations(T, weather, draw, holographic);
@@ -49,7 +52,7 @@
     group.batches = {};
     for (const [kind, capacity] of Object.entries(cityCapacity)) {
       const material = shapes[kind].attributes.growth ? foliage :
-        kind === 'flood' ? flood : kind === 'mask' ? carving :
+        kind === 'cascade' ? cascade : kind === 'flood' ? flood : kind === 'mask' ? carving :
         kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
       mesh.castShadow = material === carving || (material === concrete && kind !== 'fitting');
@@ -57,12 +60,15 @@
         mesh.castShadow = true;
         mesh.customDepthMaterial = foliage.depth;
       }
+      // Only the large structural masses contribute to the canal reflection.
+      if (['box','taper','shaft','flare','fin'].includes(kind)) mesh.layers.enable(1);
       group.batches[kind] = mesh;
       mesh.setColorAt(0, tint);
       group.add(mesh);
     }
     group.lamps = [];
     group.effects = [];
+    group.falls = [];
     installations.allocate(group);
     scene.add(group);
     return group;
@@ -73,6 +79,7 @@
     for (const mesh of batches) mesh.count = 0;
     group.lamps.length = group.effects.length = 0;
     installations.reset(group);
+    group.falls.length=0;
     let driftAnchor=false;
     function effect(type, x, y, d, size) {
       group.effects.push({ type, x, y, d, size });
@@ -92,6 +99,7 @@
         group.batches.sand.setColorAt(0,tint.setRGB(x,d,kind==='mask'?1:.75));
         driftAnchor=true;
       }
+      if (kind==='cascade')group.falls.push({x,y:y-h/2,z:-d+depth*.24,w,h});
       if (kind === 'ring') group.apron = { x, y, d };
       if (kind === 'light') {
         const beacon = color === 0xe65d3a || color === 0xe55839;
@@ -142,7 +150,9 @@
       data.visible = start < horizon && end > (rear > 0 ? -horizon : 0);
       // Handrails, ties and louvres share a small near-detail batch.
       const green = data.batches.flood.visible;
-      data.batches.vine.visible = green && start < (quality === 'low' ? 550 : 950);
+      data.batches.cascade.visible = green && start<1130 && data.batches.cascade.count>0;
+      data.batches.elder.visible = data.batches.banyan.visible = green && start < 1450;
+      data.batches.wallRoot.visible = data.batches.vine.visible = green && start < (quality === 'low' ? 550 : 950);
       data.batches.tree.visible = data.batches.sapling.visible = data.batches.snag.visible =
         green && start < (quality === 'low' ? 880 : 1370);
       data.batches.scrub.visible = green && start < (quality === 'low' ? 560 : 970);
@@ -192,6 +202,9 @@
     air.dust.value *= 1-air.reclaimed.value;
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
+    mirror(camera);
+    mirrorCalls=air.mirrorStrength.value?renderer.info.render.calls:0;
+    mirrorTriangles=air.mirrorStrength.value?renderer.info.render.triangles:0;
     renderer.render(scene, camera);
   }
   function resize() {
@@ -256,7 +269,7 @@
       stats() {
         const { memory, render, programs } = renderer.info;
         return { pilot: pilot?.stats(), reclaimed: weather.uniforms.reclaimed.value, dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
-          builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls, triangles: render.triangles };
+          builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls+mirrorCalls, triangles: render.triangles+mirrorTriangles, mirrorCalls };
       }
     };
   }

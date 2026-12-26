@@ -23,14 +23,96 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
   const centre=(bounds.left+bounds.right)/2;
   const gap=bounds.right-bounds.left;
 
+  // A separate stream keeps additions from shifting existing buildings.
+  const ecology=AfterlightWorld.randomStream(section,Math.round(level*1387));
+  const banks={};
+  const crossings=[];
+  function fall(x,top,z,width,reach,bottom){
+    if(top-bottom<4)return;
+    block('cascade',x,(top+bottom)/2,z-reach/2,width,top-bottom,reach,light);
+  }
+  function outlet(x,y,z,w){
+    box(x,y-1.6,z+5,w+6,3,12,dark);
+    box(x,y+2,z+7,w,5,1.5,glass);
+    for(const k of [-1,1]){
+      box(x+k*(w*.5+1),y+1,z+4,2,6,10,concrete);
+      fit(x+k*w*.47,y+1,z+4,.7,2,11,iron);
+    }
+    for(let i=-3;i<=3;i++)fit(x+i*w/8,y+2,z+6,.62,5,1,iron);
+    for(const k of [-1,1]){
+      block('vine',x+k*(w*.5+1),y-6,z-.7,6,18,3,0x405832);
+      block('scrub',x+k*(w*.5+1),y+5,z+3,6,3,7,0x566338);
+    }
+  }
+  function contact(s,x,z){
+    let y=water;
+    const b=banks[s];
+    if((x-b.bank)*s>=0 && Math.abs(z-b.d)<166)y=b.lip+1;
+    for(const deck of crossings){
+      if(Math.abs(deck.x-x)<deck.w/2 && Math.abs(z-deck.d)<deck.l/2)y=Math.max(y,deck.y);
+    }
+    return y;
+  }
+  function overflow(s,rim,y,d,deep){
+    const x=rim+s*15;
+    const z=d-81;
+    if(deep && (id===0 || id%5===2)){
+      // A ruined filter house drains through two staggered settling pools.
+      const head=y+52;
+      box(x+s*8,y+25,d-53,45,50,33,dark);
+      box(x+s*8,head-2,d-56,49,6,45,concrete);
+      for(const k of [-1,1])box(x+14*k,y+22,d-71,6,50,12,concrete);
+      outlet(x,head,z,19);
+      fall(x,head,z,23,15,y+5);
+      box(x,y+2,z-3,32,6,29,concrete);
+      box(x,y+5,z-3,28,.6,26,0x234046);
+      for(const k of [-1,1])box(x+k*15,y+6,z-4,2,3,27,dark);
+      fall(x,y+5,z-17,29,12,contact(s,x,z-26));
+    }else if(!deep && id%3===1){
+      outlet(x,y-5,z,14);
+      box(x,y-1,d-73,21,4,8,concrete);
+      fall(x,y-5,z,17,13,contact(s,x,z-10));
+    }
+  }
+  function reservoir(s){
+    const x=edge(s)+s*97, z=237;
+    const head=level+81+ecology()*52;
+    const mouth=id===2?39:23+ecology()*18;
+    mass('taper',x+s*11,floor,head-8,z+43,86,72,dark);
+    box(x+s*11,head-7,z+37,96,14,70,concrete);
+    box(x+s*11,head+.2,z+36,88,1,66,0x304644);
+    box(x+s*11,head+2,z+68,94,4,4,dark);
+    for(const k of [-1,1]){
+      mass('box',x+k*28,floor,head+4,z+10,10,22,concrete);
+      box(x+s*11+k*45,head+2,z+36,4,4,66,dark);
+      box(x+k*23,head+1,z+2,5,4,9,dark);
+      for(let j=0;j<2;j++){
+        const at=x+k*(25+j*5);
+        block('vine',at,head-9-j*6,z-2,9,24+j*12,4,0x435835);
+        block('scrub',at,head+4,z+5,13,9,15,0x455937);
+      }
+      block('drum',x+34*k,(head+water)/2,z+7,4,head-water,4,iron);
+    }
+    box(x+s*69,head-14,z+42,76,8,24,concrete);
+    outlet(x,head,z-6,mouth);
+    fall(x,head,z-6,mouth*1.21,29,water);
+    outlet(x+s*29,head-8,z-6,7);
+    fall(x+s*29,head-8,z-6,9,19,water);
+  }
+
+
   function scrub(x,y,d,w,h){
     block('scrub',x,y+h/2-.15,d,w,h,w*.84,leaf(),range(-2,2));
   }
+  let matureStand=false;
   function garden(x,y,d,h,kind='tree'){
+    // Some mature stands also colonise broad foundations away from the gardens.
+    const old=!matureStand && kind==='tree' && h>25 && d>38 && d<442 && ecology()<.25;
+    if(old)matureStand=true;
     const width=h*(kind==='sapling'?.95:1.35);
     // The dark, uneven root plate doubles as a soft contact shadow.
     block('drum',x,y+.09,d,width*.49,.32,width*.4,0x342f25,range(-1,1));
-    block(kind,x,y+.11+h/2,d,width,h,width*.88,leaf(),range(-3,3));
+    block(old?'elder':kind,x,y+.11+h/2,d,width,h,width*.88,leaf(),range(-3,3));
     for(let i=0;i<3;i++){
       const a=i*2.1+d, r=width*range(.14,.28);
       scrub(x+Math.sin(a)*r,y,d+Math.cos(a)*r,range(8,15),range(3,7));
@@ -190,11 +272,17 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
           box(tip-s*run*.28,y-4,d+j*4,run,range(.6,2),1.2,iron,0,angle+range(-.28,.2));
         }
       }
+      // Broken maintenance line on the downstream parapet.
+      block('pipe',x,y-5,d-16,span,1.42,1.42,iron);
       for(let i=0;i<6;i++){
         const u=tip+s*(7+i*range(10,17));
         ivy(u,y+7.3,d-16,range(13,broken?57:41),range(9,19));
       }
       garden(pier,y+5,d,22,'sapling');
+      if(broken && s===side){
+        block('wallRoot',tip+s*25,y-9,d-3,27,61,34,0x475d38,Math.PI/2);
+        block('elder',tip+s*32,y+32,d,68,54,56,0x445934,s<0?Math.PI:0);
+      }
       if(broken){
         garden(tip+s*24,y+5,d,26);
         ivy(tip,y+5,d-9,range(32,57),15,true);
@@ -263,6 +351,28 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
     box(x,y-10,d,118,3,142,iron);
     box(rim+s*2,y+.7,d,4,1.5,144,concrete);
     box(x,y+.65,d-71,122,1.4,2,concrete);
+    overflow(s,rim,y,d,deep);
+    const oldGrove=deep ? id%4===1 || (id>3 && ecology()<.32) : id===0 || ecology()<.61;
+    if(oldGrove){
+      const broad=id===0 || ecology()<.41;
+      const z=d+(deep?22:-16), centre=rim+s*47;
+      const height=(broad?74:88)+ecology()*24;
+      const hue=broad?0x526337:0x395638;
+      block('drum',centre,y+.33,z,33,1.3,29,0x302f20);
+      block(broad?'banyan':'elder',centre,y+.78+height/2,z,broad?99:82,height,93,hue,s<0?Math.PI:0);
+      block('wallRoot',rim+s*25.7,y-16,z,58,69,45,hue,s<0?Math.PI:0);
+      if(!deep)block('wallRoot',centre,y-18,d-44,65,76,40,hue,Math.PI/2);
+      for(let i=0;i<9;i++)block('scrub',rim+s*(6+ecology()*37),y+2,z+ecology()*39-19,13,5,12,hue,i);
+    }
+    // Interrupted guardrail and drain risers on the exposed corners.
+    for(let i=-5;i<=5;i++){
+      if(i===2 || i===-3)continue;
+      fit(rim+s*1.8,y+3,d+i*12,1,4,.8,iron);
+      if(i!==5)fit(rim+s*1.8,y+4,d+i*12+6,.6,.6,12,iron);
+    }
+    for(const k of [0,1]){
+      block('drum',rim+s*(28+k*5),(y+water)/2,d-70,3.6,y-water,3.6,iron);
+    }
     plantRoom(x+s*12,y,d-35);
     for(let i=0;i<5;i++){
       const z=d-51+i*24;
@@ -295,6 +405,7 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
     const y=bounds.low-49;
     const reach=gap+range(70,147);
     const x=edge(s)+s*(89-reach*.5);
+    crossings.push({x,d,y:y+2,w:reach,l:126});
     box(x,(y+floor)/2,d,reach,y-floor,123,dark);
     box(x,y,d,reach+5,4,126,concrete);
     for(let j=0;j<4;j++){
@@ -302,6 +413,10 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
       box(u,y+2,d,4,2.5,126,iron);
       box(u,y-16,d-61,13,31,12,concrete);
       for(let i=0;i<4;i++)scrub(u+range(-8,8),y+1,d+i*24-39,range(17,34),range(7,15));
+      for(let j=0;j<7;j++){
+        const at=d+Math.sin(j*3.17+u)*37+ecology()*17;
+        block('scrub',u+ecology()*27-14,y+2,at,12+ecology()*12,3+ecology()*10,18,0x475b34,j);
+      }
       ivy(u,y+2,d-64,range(8,19),14);
     }
   }
@@ -325,6 +440,14 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
     const bank=edge(s)+s*(basin?range(127,167):range(51,77));
     const lip=water+range(4,14);
     const d=range(178,282);
+    banks[s]={bank,lip,d};
+    // Recessed loading gates and battered metal frames at the high water mark.
+    for(const k of [-1,1]){
+      const at=d+k*73;
+      box(bank,water+2,at,3,13,29,glass);
+      box(bank-s,lip,at,5,3,35,concrete);
+      for(let i=-2;i<=2;i++)fit(bank-s*2,water+3,at+i*6,1.4,12,1,iron);
+    }
     box(bank+s*86,lip-22,d,172,44,334,dark);
     box(bank+s*9,lip,d,19,2,330,concrete);
     for(let i=0;i<7;i++){
@@ -342,6 +465,7 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
   }
   if(!basin && !landmark && id%3!==0 && bounds.low>-13){
     const d=range(114,358), y=Math.max(water+6,bounds.low-range(46,61));
+    crossings.push({x:centre,d,y:y+3,w:gap+229,l:19});
     box(centre,y,d,gap+229,6,19,concrete);
     for(const k of [-1,1]){
       box(centre,y+3,d+k*9,gap+229,2,1,dark);
@@ -349,6 +473,7 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
     }
   }
   if(!basin && !landmark && id%4!==1 && bounds.low>-10)spillway(side,range(145,336));
+  if(basin && (id%11===2 || id%11===7))reservoir(side);
   if(landmark)regulator(266);
   else if(id%11===0 || (!basin && id>4 && range(0,1)<.24))railway(251,true);
   else if(id%11===1 || (!basin && range(0,1)<.35))railway(245,false);
