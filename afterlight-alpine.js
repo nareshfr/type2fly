@@ -118,13 +118,18 @@ const alpineHeightField=`
         vec2 flow=vec2(p.x*27.+p.y*3.,p.y*7.)+.005*b.gr+.002*c.bg+.0012*e.ab;
         float gap=abs(field(flow).a-.48);
         float transverse=abs(field(vec2(flow.x/3.,flow.y*4.)).r-.5);
-        float serac=smoothstep(.24,.79,low.r+.31*(b.b-.5));
-        float cut=max(1.-smoothstep(.0,.135,gap),.84*(1.-smoothstep(.0,.082,transverse))*c.r);
-        valley+=20.*low.g+10.*ridge(b.g)+5.*e.g+10.*erosion.b;
+        // Stress is concentrated at bends and changes of gradient. Leave
+        // broad spans of compacted snow between broken ice fields.
+        float stress=smoothstep(.35,.76,.61*folds.r+.39*b.b+.28*(low.r-.5));
+        float serac=.11+.89*stress*smoothstep(.08,.64,.53*c.b+.47*b.a);
+        float shear=1.-smoothstep(.018,.161,gap);
+        float crossCut=1.-smoothstep(.012,.104,transverse);
+        float cut=max(shear,.91*crossCut*smoothstep(.22,.72,c.r));
+        valley+=20.*low.g+11.*ridge(b.g)+3.*e.g+8.*erosion.b;
         fracture=cut*serac;
-        valley+=(ridge(c.g)-.5)*9.-(6.+19.*serac)*cut;
-        valley+=4.*(f.a-.5)+8.*(ridge(e.b)-.5)+7.*(ridge(field(flow*2.).g)-.5);
-        valley+=5.*(ridge(field(flow*vec2(2.,4.)+.002*e.ab).r)-.5);
+        valley+=(ridge(c.g)-.5)*7.-(1.7+17.8*serac)*cut;
+        valley+=2.*(f.a-.5)+3.5*(ridge(e.b)-.5);
+        valley+=stress*(4.1*(ridge(field(flow*2.).g)-.5)+3.3*(ridge(e.b)-.5));
         valley+=smoothstep(-195.,-12.,reach)*(.37+.63*folds.b)*32.;
         lake=tide*(1.-smoothstep(-85.,15.,reach+45.*(e.b-.5)))*(1.-lift);
         float fromDam=abs(xz.y+alpineOrigin-barrageZ);
@@ -174,13 +179,23 @@ function alpineTerrain(T,scene,weather,quality,seed){
         float dz=6.+smoothstep(800.,3700.,ahead)*13.;
         float hx=height(p+vec2(dx,0.),ahead,spare,unused);
         float hz=height(p+vec2(0.,dz),ahead-dz,spare,unused);
-        // Broad terrain occlusion from two samples towards the cloud break.
-        float ridge1=height(p+vec2(-154.,47.),ahead-47.,spare,unused)-h;
-        float ridge2=height(p+vec2(-477.,146.),ahead-146.,spare,unused)-h;
-        shadow=smoothstep(.27,.86,max(ridge1/154.,ridge2/477.));
-        float back=height(p-vec2(dx,dz),ahead+dz,spare,unused);
-        wear=vec3(clamp((hx+hz+back-3.*h)/(dx+dz),-1.,1.),
-          smoothstep(-.14,.43,ridge1/154.),0.);
+        // Fade curvature into the distant rock normal. Probe only where
+        // it can affect the visible foreground, independent of strip LOD.
+        float reach=max(ahead,abs(p.x)*.82);
+        float nearby=1.-smoothstep(${quality==='low'?'640.,1050.':'1050.,1740.'},reach);
+        float ridgeShadow=1.-smoothstep(1800.,3460.,reach);
+        shadow=0.;
+        wear=vec3(0.);
+        if(ridgeShadow>0.){
+          float ridge1=(height(p+vec2(-154.,47.),ahead-47.,spare,unused)-h)/154.;
+          float ridge2=(height(p+vec2(-477.,146.),ahead-146.,spare,unused)-h)/477.;
+          shadow=smoothstep(.27,.86,max(ridge1,ridge2))*ridgeShadow;
+          wear.y=smoothstep(-.14,.43,ridge1)*ridgeShadow;
+        }
+        if(nearby>0.){
+          float back=height(p-vec2(dx,dz),ahead+dz,spare,unused);
+          wear.x=clamp((hx+hz+back-3.*h)/(dx+dz),-1.,1.)*nearby;
+        }
         land=normalize(vec3((h-hx)/dx,1.,(h-hz)/dz));
         // Meet the flooded district exactly at its water datum.
         float inland=frostFront-at.z;
@@ -198,6 +213,10 @@ function alpineTerrain(T,scene,weather,quality,seed){
             float behind=(at.x-f.z)*sign(f.z);
             float wall=smoothstep(-38.,70.,behind)*(1.-smoothstep(420.,940.,behind));
             float bench=wall*(1.-smoothstep(66.,216.,abs(offset.y-12.)));
+            // Wind piles loose snow against the smaller gallery piers
+            // that project ahead of the main retaining wall.
+            vec2 toe=vec2(behind+15.,offset.y-65.)/vec2(62.,43.);
+            banked=max(banked,exp(-dot(toe,toe))*(1.-smoothstep(650.,1200.,ahead)));
             // Cut a pocket into the rock and bank scree against its toe.
             float blend=1.-smoothstep(880.,1380.,ahead);
             float bank=f.w-22.-.53*abs(offset.y)+24.*field(p/3840.).g;
@@ -243,7 +262,7 @@ function alpineTerrain(T,scene,weather,quality,seed){
         vec3 strataUV=p+vec3(14.*a.g,p.x*.21+16.*a.r,12.*a.b);
         vec4 bed=geology(strataUV,weights,1./480.);
         vec4 chips=geology(p+2.*b,weights,1./60.);
-        float crag=smoothstep(.08,.71,1.-n.y);
+        float crag=smoothstep(.11,.62,1.-n.y);
         vec2 cliff=vec2(p.z+.31*p.x+.23*p.y,p.y+.19*p.x);
         float bands=texture2D(grain,cliff/vec2(3840.,720.)+.004*b.gr).g;
         float flutes=texture2D(grain,cliff/vec2(960.,5120.)+.003*c.rg).r;
@@ -254,7 +273,7 @@ function alpineTerrain(T,scene,weather,quality,seed){
         float drift=(a.b-.5)*.20+(b.r-.5)*.145+(c.r-.5)*.1+(grit.g-.5)*.044;
         float couloir=texture2D(grain,cliff/vec2(320.,2710.)+.005*c.bg+.017*b.gb).r;
         float rockfall=.20*strata+.147*(couloir-.5)-.087*bed.a+.06*(chips.b-.55);
-        float snow=smoothstep(.585,.855,slope+drift+rockfall+.14*(chips.g-.5));
+        float snow=smoothstep(.56,.882,slope+drift+rockfall-.06*crag*(1.-altitude)+.14*(chips.g-.5));
         float runout=smoothstep(.41,.78,flutes+.35*(couloir-.5)+.46*(bed.b-.6));
         snow=mix(snow,1.,.48*runout*smoothstep(.15,.74,n.y));
         float rough=mix(.63+.22*bed.b,.86+.13*c.r,snow);
@@ -270,7 +289,7 @@ function alpineTerrain(T,scene,weather,quality,seed){
         vec3 stone=mix(vec3(.053,.069,.103),vec3(.346,.333,.313),clamp(.17+strata+.36*a.b+.2*couloir,0.,1.));
         stone*=.54+.49*chips.b+.16*grit.g+.23*bed.r;
         stone+=.082*(c.g-.5)+.084*(chips.r-.5);
-        vec3 powder=mix(vec3(.26,.355,.46),vec3(1.03,1.,.97),light);
+        vec3 powder=mix(vec3(.311,.38,.467),vec3(1.076,1.043,1.004),light);
         powder*=.93+.061*grit.r+.064*c.b+.049*(ripple-.5);
         vec3 color=mix(stone*(.46+.68*light),powder,snow);
         color+=vec3(.72,.82,.97)*(1.-rough)*.34*pow(1.-abs(dot(ray,normal)),4.);
@@ -289,13 +308,13 @@ function alpineTerrain(T,scene,weather,quality,seed){
         float wall=smoothstep(.02,.47,1.-n.y+.11*cavity+.08*strata);
         float core=clamp(.48-.33*cleft+.13*wall+.24*bed.b+.14*sun-.38*max(cavity,0.),.03,.94);
         float compression=texture2D(grain,vec2(uv.x,uv.y+2.*a.g)/vec2(1536.,192.)).b;
-        vec3 blue=mix(vec3(.045,.149,.22),vec3(.51,.688,.763),core);
+        vec3 blue=mix(vec3(.042,.183,.272),vec3(.524,.713,.79),core);
         blue*=.75+.29*compression+.12*chips.b+.15*sun;
         float exposed=smoothstep(.24,.68,wall*.37+.57*cleft+.28*fault+.18*bed.a+.30*max(0.,cavity)+.21*(c.b-.5));
         vec3 glacier=mix(powder*ao,blue,exposed);
-        glacier*=1.-.28*fissure-.23*max(0.,cavity);
+        glacier*=1.-(.102+.33*cleft)*fissure-.18*max(0.,cavity);
         float shear=texture2D(grain,veinUV/vec2(320.,3840.)+.005*b.gb+.002*grit.rg).r;
-        glacier+=vec3(.115,.142,.155)*(compression-.5)+.13*(shear-.5);
+        glacier+=vec3(.115,.142,.155)*(compression-.5)+.095*(shear-.5);
         glacier*=1.-.148*smoothstep(.61,.9,shear)*smoothstep(.36,.77,c.r);
         // Cracked floes at the dam break up into dark leads. Only the
         // reservoir uses a projected reflection of the structural layer.
@@ -324,7 +343,8 @@ function alpineTerrain(T,scene,weather,quality,seed){
         lake=mix(lake,powder,rime*.92);
         lake=mix(lake,water,lead)+.13*pow(4.*lead*(1.-lead),2.);
         color=mix(color,mix(glacier,lake,ice),shelf);
-        color=mix(color,powder*(.68+.23*grit.g),smoothstep(.06,.81,banked+drift*.2));
+        float driftCover=smoothstep(.06,.81,banked+drift*.2);
+        color=mix(color,powder*(.83+.15*grit.g-.29*banked),driftCover);
         float shelter=visibleSky(world+vec3(0.,2.,0.));
         color*=mix(vec3(1.),vec3(.55,.68,.82),shadow);
         color*=1.-.42*(1.-shelter)*(1.-smoothstep(240.,510.,d));
@@ -420,6 +440,10 @@ function alpineSpindrift(T,scene,uniforms,quality){
         z-=60.*seed.b;
         vec2 at=vec2(x,z-alpineOrigin);
         float ahead=cameraPosition.z-z;
+        if(ahead<=165. || ahead>=3640. || z>=frostFront){
+          gl_Position=vec4(2.,2.,2.,1.);
+          return;
+        }
         float lake,cut;
         float y=height(at,ahead,lake,cut);
         float lee=y-height(at+vec2(69.,0.),ahead,lake,cut);

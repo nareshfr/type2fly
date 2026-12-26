@@ -162,13 +162,13 @@ function reclaimedGrowth(T){
           }
         }
         if(depth){
-          for(const j of [-1,1])fork(tip,a+curl+j*(.43+rand()*.57),len*(.43+.31*rand()),r*.51,depth-1,.024+.062*rand());
+          for(const j of [-1,1])fork(tip,a+curl+j*(.43+rand()*.57),len*(.43+.31*rand()),r*.51,depth-1,.018+.081*rand());
           fork(mid,a+1.36,len*.48,r*.42,0,rise*.55);
         }else{
           const light=.53+rand()*.43+tip[1]*.47;
           for(let k=0;k<6;k++){
             const angle=a+k*2.4;
-            spray(tip,angle,.098+rand()*.136,Math.min(.492-tip[1],.049+rand()*.089),
+            spray(tip,angle,.073+rand()*.149,Math.min(.492-tip[1],.047+rand()*.12),
               .044+rand()*.085,light*(.72+rand()*.45));
           }
         }
@@ -176,7 +176,7 @@ function reclaimedGrowth(T){
       for(let i=0;i<12;i++){
         const base=trunk[2+Math.floor(i/3)];
         fork(base,i*2.4+rand()*.59,(banyan?.244:.182)*(1-i*.048),.03-i*.0014,2,
-          .083+rand()*.095+(i<6?.078:0));
+          .072+rand()*.154+(i<6?.059:0));
       }
     });
   }
@@ -260,13 +260,16 @@ function reclaimedFoliage(T,weather,varyings,vertexShader){
         vec3 bark=texture2D(grain,vec2(panel.x+panel.z,panel.y)*vec2(.029,.003)).rgb;
         float opening=sunPatch(world)*shade;
         float crown=smoothstep(-.24,.39,panel.y/extent.y);
-        float local=mix(.52,1.13,crown);
+        float outside=smoothstep(.08,.34,length(panel.xz/extent.xz));
+        float local=mix(.49,1.19,crown)*mix(.74,1.09,outside);
+        float age=.5+.5*sin(extent.x*1.21+extent.z*.69);
+        vec3 leafTone=mix(vec3(.77,.96,1.18),vec3(1.11,1.04,.84),age);
         vec3 wood=vec3(.231,.201,.148)*(.29+.63*sun+.38*fleck)
           *(.36+.76*bark.r+.41*bark.g)*(.69+.38*local+opening*.68);
         wood+=vec3(.041,.078,.013)*smoothstep(.49,.85,bark.b*.58+fleck*.42);
-        vec3 green=tint*plant*(.43+.99*mask.r+.13*fleck)*(.51+.54*leaflet.y+.23*sun)*local;
+        vec3 green=tint*leafTone*plant*(.43+.99*mask.r+.13*fleck)*(.51+.54*leaflet.y+.23*sun)*local;
         green+=vec3(.29,.236,.084)*mask.r*opening*(.41+.76*leaflet.y);
-        green+=vec3(.07,.09,.018)*mask.r*shade*sun;
+        green+=vec3(.083,.115,.044)*mask.r*shade*sun*local;
         vec3 color=mix(wood,green,step(.25,plant))*(.52+.55*shade);
         gl_FragColor=vec4(graded(aerial(color,sight/d,d),gl_FragCoord.xy/viewport.xy),1.);
       }`

@@ -100,19 +100,22 @@ const Midnight = (() => {
         float r2=dot(delta,delta)/(radius*radius);
         return (1.-smoothstep(.36,1.,r2))/(1.+8.*r2);
       }
-      vec3 signLight(vec3 p, vec3 n, vec3 reflected, float wet) {
+      vec3 signLight(vec3 p, vec3 n, vec3 reflected, float wet, float rough) {
         vec3 result=vec3(0.);
         for(int i=0; i<signCount; i++) {
           vec3 delta=signLocations[i]-p;
           vec3 direction=normalize(delta+vec3(.001));
           float face=.12+.88*max(0.,dot(n,direction));
-          float spec=pow(max(0.,dot(reflected,direction)),10.)*wet;
+          float spec=pow(max(0.,dot(reflected,direction)),mix(18.,5.,rough))*wet;
           // Large emitters subtend much of the facade, including below the deck.
           delta.y*=1.-.37*district;
           result+=signColors[i]*signFalloff(delta,signRadii[i])*
-            ((.31+.21*district)*face+(.33+.83*district)*spec);
+            ((.31+.295*district)*face+(.33+.83*district)*spec*(1.13-.32*rough));
         }
         return result;
+      }
+      vec3 signLight(vec3 p, vec3 n, vec3 reflected, float wet) {
+        return signLight(p,n,reflected,wet,.615385);
       }
       float visibleSky(vec3 p) {
         vec3 q=(keyMatrix*vec4(p,1.)).xyz;
@@ -212,10 +215,10 @@ const Midnight = (() => {
           samplePoint.z+2.1*samplePoint.y)/30720.+vec2(-clock*.00045,0.),1.15).r;
         float shroud=smoothstep(.16,.84,clouds);
         float ember=1.-smoothstep(.013,.029,angle);
-        vec3 air=mix(vec3(.69,.352,.135),vec3(.29,.115,.056),high);
+        vec3 air=mix(vec3(.772,.463,.241),vec3(.292,.163,.109),high);
         float veil=.93+.16*shroud;
-        return air*veil+vec3(.44,.343,.171)*halo +
-          vec3(.25,.21,.143)*ember*disk*(.36+.27*clouds);
+        return air*veil+vec3(.51,.419,.318)*halo +
+          vec3(.55,.49,.378)*ember*disk*(.38+.35*clouds);
       }
 
       vec3 skyColor(vec3 direction) {
@@ -309,7 +312,8 @@ const Midnight = (() => {
         optical*=strengths.y*(.83+.33*clouds);
         vec3 sky=skyColor(ray);
         vec3 mist=mix(vec3(.14,.198,.223),sky,.49+.44*ceiling-.29*well);
-        mist+=vec3(.049,.053,.049)*bank;
+        mist+=vec3(.039,.061,.087)*bank;
+        optical*=mix(.75+.29*smoothstep(60.,670.,d)+.14*bank,1.,district);
         vec3 vapor=mix(vec3(.042,.096,.192),sky,.48+.48*ceiling-.26*well);
         vapor+=vec3(.047,.074,.132)*bank;
         // Broken pool of low fog in the open projection court.
@@ -328,15 +332,16 @@ const Midnight = (() => {
           vec3 dustSky=amberSky(ray,0.);
           float low=1.-smoothstep(-175.,90.,middle.y+(clouds-.5)*102.);
           float drift=texture2D(grain,vec2(middle.x-clock*9.+middle.y*.47,
-            middle.z+middle.y*3.)/15360.,.7).g;
+            middle.z+clock*3.75+middle.y*3.)/15360.,.7).g;
           float belt=exp(-abs(endPoint.y+118.+57.*(drift-.5))*.023);
           // Sheared sheets of fine dust travel across the lowest ruins.
-          vec2 wind=vec2(endPoint.x-12.*clock,endPoint.z+5.*endPoint.y);
+          vec2 wind=vec2(endPoint.x-12.*clock,endPoint.z+clock*5.+5.*endPoint.y);
           float gust=texture2D(grain,wind/vec2(24576.,3840.)).r;
           float sheet=exp(-abs(endPoint.y+102.+(drift-.5)*64.)*.034);
-          float dustDepth=d*(.00067+.00072*low)*(.65+.61*drift+.18*clouds);
-          dustDepth+=(belt*.31*(.38+.98*drift)+sheet*.41*gust)*smoothstep(75.,490.,d);
-          vec3 dustColor=dustSky*mix(.82,1.,smoothstep(-240.,126.,middle.y+65.*(drift-.5)));
+          float dustDepth=d*(.00047+.00054*low)*(.59+.74*drift+.17*clouds);
+          dustDepth*=.52+.57*smoothstep(90.,875.,d);
+          dustDepth+=(belt*.24*(.29+1.08*drift)+sheet*.54*gust)*smoothstep(75.,490.,d);
+          vec3 dustColor=dustSky*mix(.88,1.,smoothstep(-240.,126.,middle.y+65.*(drift-.5)));
           dustColor=mix(dustColor,dustSky,smoothstep(590.,1500.,d));
           optical=mix(optical,dustDepth*strengths.y,amber);
           mist=mix(mist,dustColor,amber);
@@ -573,8 +578,8 @@ const Midnight = (() => {
         tint=vec3(.42,.56,.69);
         for(int i=0;i<signCount;i++)
           tint+=signColors[i]*signFalloff(signLocations[i]-src,signRadii[i])*1.22;
-        strength=.49*(1.-amberAt(src))*(1.-smoothstep(420.,1200.,length(p.xyz)));
-        p.xy+=vec2(position.x*w*2.9+uv.y*w*.68,uv.y*w*2.7);
+        strength=(.62-.13*district)*(1.-amberAt(src))*(1.-smoothstep(420.,1200.,length(p.xyz)));
+        p.xy+=vec2(position.x*w*2.9+uv.y*w*(.9+.32*sin(phase+clock*.27)),uv.y*w*3.2);
         gl_Position=projectionMatrix*p;
       }`, `
       varying vec2 coord;
@@ -605,10 +610,13 @@ const Midnight = (() => {
         float fade=1.-smoothstep(200.,1200.,length(p.xyz));
         power=red ? vec3(1.,.105,.024)*beacon(src) : vec3(1.,.51,.17);
         if(cold) power=vec3(.38,.75,1.);
+        // A broader halo in the low clouds around amber industrial lamps.
+        float scatter=(red || cold)?0.:(1.-district)*(1.-reclaimed);
+        power*=1.+.26*scatter;
         power*=strengths.z*fade*(1.-amberAt(src))*(size>16. ? .82 : .4);
         coord=position.xy*2.;
         p.z+=min(1.6,size*.12);
-        p.xy+=position.xy*(size+max(0.,-p.z)*.019);
+        p.xy+=position.xy*(size+max(0.,-p.z)*.019)*(1.+.37*scatter);
         gl_Position=projectionMatrix*p;
       }`, `
       varying vec2 coord;
@@ -644,7 +652,7 @@ const Midnight = (() => {
       uniforms.clock.value = seconds;
       snowfall.visible=uniforms.winter.value>0;
       dustField.visible = uniforms.dust.value > 0;
-      rain.visible = uniforms.dust.value < 1 && uniforms.reclaimed.value < 1;
+      rain.visible = uniforms.strengths.value.x>0 && uniforms.dust.value < 1 && uniforms.reclaimed.value < 1;
       uniforms.beamPower.value = 0;
       glow.count = steam.count = 0;
       let strips=0;

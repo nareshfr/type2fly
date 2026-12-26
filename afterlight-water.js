@@ -76,8 +76,8 @@ function reclaimedCascadeMaterial(T,weather){
           p.x-=sign(p.x-.5)*.11*t;
           float puff=texture2D(grain,p*.027+vec2(layer*.22+clock*.002,-clock*.008)).r;
           float billow=texture2D(grain,p*.067-vec2(clock*.004,clock*.017)).g;
-          float r=length(vec2((flow.x-.5)*1.94,t));
-          alpha=(1.-smoothstep(.07,.91,r+.46*(.5-puff)+.17*(.5-billow)))*(.36+.61*billow);
+          float r=length(vec2((flow.x-.5)*1.87,t*(1.09-.35*puff)));
+          alpha=(1.-smoothstep(.07,.91,r+.48*(.5-puff)+.24*(.5-billow)))*(.39+.65*billow);
           foam=.67+.28*puff;
         }
         float sky=visibleSky(point+vec3(0.,2.,1.));

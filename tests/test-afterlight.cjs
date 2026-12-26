@@ -7,13 +7,31 @@ const source = ['afterlight-world', 'afterlight-infrastructure', 'afterlight-cit
 const [World, build, capacity, district, expansion, climate, route, amber, amberConfig] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute,buildAmberExpanse,AmberExpanse]');
 // Exercise the real shared meshes. The clearance proof below relies on
 // every vertex, including overhangs and sloping faces, fitting a unit box.
-const shapes = vm.runInNewContext(
+const buildShapes = vm.runInNewContext(
   fs.readFileSync(__dirname + '/../assets/three.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-world.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-water.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-grove.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-architecture.js', 'utf8') +
-  '\nafterlightShapes(THREE)', { console });
+  '\n(quality => afterlightShapes(THREE,quality))', { console });
+const shapes = buildShapes('high');
+// Reused indices soften the carving. Broken masonry still has flat faces.
+const mask=shapes.mask;
+assert.ok(mask.index.count>mask.attributes.position.count);
+assert.ok(mask.index.array.every(i=>i<mask.attributes.position.count));
+assert.equal(shapes.breach.index,null);
+// Every detail tier must span a complete section with matching end rows.
+let budget=0;
+for(const sand of [buildShapes('low').sand,buildShapes('medium').sand,shapes.sand]){
+  assert.ok(sand.index.count>budget);
+  budget=sand.index.count;
+  const {position}=sand.attributes;
+  const edge=z=>Array.from({length:position.count},(_,i)=>i)
+    .filter(i=>position.getZ(i)===z).map(i=>position.getX(i));
+  const front=edge(-.5);
+  assert.ok(front.length>1 && front[0]===-.5 && front.at(-1)===.5);
+  assert.deepEqual(front,edge(.5));
+}
 assert.deepEqual(Object.keys(shapes).sort(), Object.keys(capacity).sort());
 for (const [name, geometry] of Object.entries(shapes)) {
   const { position, normal } = geometry.attributes;

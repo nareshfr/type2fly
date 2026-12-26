@@ -31,9 +31,9 @@
   const scene = new T.Scene();
   const horizon = AfterlightWorld.horizon;
   const camera = new T.PerspectiveCamera(46, 1, 2, horizon + 50);
-  const shapes = afterlightShapes(T);
   const viewport = new T.Vector3();
   const quality = Object.hasOwn(Midnight.presets, params.get('quality')) ? params.get('quality') : 'high';
+  const shapes = afterlightShapes(T,quality);
   const weather = Midnight.create(T, renderer, scene, viewport, quality, seed);
   weather.uniforms.chaseView.value=playing?1:0;
   weather.uniforms.strengths.value.set(
@@ -136,8 +136,14 @@
     group.batches.flood.visible = group.batches.flood.count > 0;
     if (group.batches.flood.visible) foliage.ensureLeaves();
     for (const mesh of batches) {
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
+      if (!mesh.count) continue;
+      // A culled batch can be recycled again before it reaches the GPU.
+      // Discard any pending range and upload only the populated prefix.
+      for (const attribute of [mesh.instanceMatrix,mesh.instanceColor]) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0,mesh.count*attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
       mesh.computeBoundingSphere();
     }
   }
@@ -241,7 +247,9 @@
     air.dust.value *= 1-air.reclaimed.value;
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
-    if(cold<1 || reservoir)mirror(camera,cold===1 ? -111 : -59);
+    const canal=cold<1 && air.reclaimed.value>0 && world.slots.some(({data})=>
+      data.visible && data.batches.flood.visible && camera.position.z-data.position.z<920);
+    if(canal || (cold===1 && reservoir))mirror(camera,cold===1 ? -111 : -59);
     else air.mirrorStrength.value=0;
     mirrorCalls=air.mirrorStrength.value?renderer.info.render.calls:0;
     mirrorTriangles=air.mirrorStrength.value?renderer.info.render.triangles:0;
@@ -309,7 +317,7 @@
       stats() {
         const { memory, render, programs } = renderer.info;
         return { pilot: pilot?.stats(), whiteout:weather.uniforms.winter.value, reclaimed: weather.uniforms.reclaimed.value, dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
-          builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls+mirrorCalls, triangles: render.triangles+mirrorTriangles, mirrorCalls };
+          visibleSections: world.slots.filter(({data})=>data.visible).length, builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls+mirrorCalls, triangles: render.triangles+mirrorTriangles, mirrorCalls };
       }
     };
   }

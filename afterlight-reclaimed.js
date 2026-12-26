@@ -356,10 +356,11 @@ function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }
     if(oldGrove){
       const broad=id===0 || ecology()<.41;
       const z=d+(deep?22:-16), centre=rim+s*47;
-      const height=(broad?74:88)+ecology()*24;
+      // Deep foundations have room for a taller canopy against the spillway.
+      const height=(broad?84:91)+ecology()*27+(deep || id===0 ? 24 : 0);
       const hue=broad?0x526337:0x395638;
       block('drum',centre,y+.33,z,33,1.3,29,0x302f20);
-      block(broad?'banyan':'elder',centre,y+.78+height/2,z,broad?99:82,height,93,hue,s<0?Math.PI:0);
+      block(broad?'banyan':'elder',centre,y+.78+height/2,z,broad?108:88,height,99,hue,s<0?Math.PI:0);
       block('wallRoot',rim+s*25.7,y-16,z,58,69,45,hue,s<0?Math.PI:0);
       if(!deep)block('wallRoot',centre,y-18,d-44,65,76,40,hue,Math.PI/2);
       for(let i=0;i<9;i++)block('scrub',rim+s*(6+ecology()*37),y+2,z+ecology()*39-19,13,5,12,hue,i);

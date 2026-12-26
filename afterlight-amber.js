@@ -176,6 +176,20 @@ function buildAmberExpanse({ section, path, block, mass, box, tower, range, pick
     }
   }
 
+  // Fallen pieces follow the broken edge and disappear into the drift.
+  // Keep the route's random stream independent of secondary stonework.
+  function talus(x,d,side,base){
+    for(let j=0;j<9;j++){
+      const size=8+23*(.5+.5*Math.cos(j*3.91));
+      const dx=j*7+11*Math.sin(j*7.75);
+      const depth=d+j*9+13*Math.sin(j*2);
+      const sill=base-size*.18-j*2.3;
+      mass('taper',x-side*dx,floor,sill,depth,size*.86,size*.69,mortar);
+      block('breach',x-side*dx,sill,depth,size,1.24*size,.87*size,mortar,
+        j*.83,-side*(.51+.65*Math.sin(j*3.2)));
+    }
+  }
+
   function effigy(side, fallen) {
     const scale=fallen ? range(.83,.95) : range(.91,1.03);
     const x=edge(side)+side*(fallen?308:248);
@@ -191,6 +205,7 @@ function buildAmberExpanse({ section, path, block, mass, box, tower, range, pick
       mass('box',u,floor,h,d,22,38,mortar);
       mass('breach',u,h-2,h+39,d,22,38,mortar);
     }
+    talus(x-side*133,119,side,-124);
     mass('box',x-side*106,floor,-138,99,85,50,mortar);
     block('breach',x-side*106,-123,99,83,102,46,stone,0,-side*.65);
   }
@@ -210,6 +225,7 @@ function buildAmberExpanse({ section, path, block, mass, box, tower, range, pick
       }
       box(x+radius*c,-38+radius*s,203,35,3.2,9,trim,0,a);
     }
+    talus(x-side*radius,178,side,-93);
     for(const k of [-1,1]){
       mass('box',x+k*radius,floor,-55,240,68,112,mortar);
       mass('breach',x+k*radius,-57,13,240,68,112,mortar);
