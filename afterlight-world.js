@@ -99,5 +99,5 @@ const AfterlightWorld = (() => {
       get builds() { return builds; }
     };
   }
-  return { length, horizon, curve, create };
+  return { length, horizon, curve, create, randomStream };
 })();

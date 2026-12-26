@@ -38,7 +38,7 @@
   weather.uniforms.strengths.value.set(
     setting('rain', 1, 0, 2), setting('mist', 1, .5, 1.5), setting('glow', 1, 0, 1.5)
   );
-  const { concrete, lights, sand, carving, foliage } = afterlightMaterials(T, weather);
+  const { concrete, lights, sand, carving, foliage, flood } = afterlightMaterials(T, weather);
 
   const displaysEnabled = params.get('displays') !== '0';
   let waitingForPreview = Boolean(locked);
@@ -48,9 +48,15 @@
     const group = new T.Group();
     group.batches = {};
     for (const [kind, capacity] of Object.entries(cityCapacity)) {
-      const material = kind === 'tree' || kind === 'vine' ? foliage : kind === 'mask' ? carving : kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
+      const material = shapes[kind].attributes.growth ? foliage :
+        kind === 'flood' ? flood : kind === 'mask' ? carving :
+        kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
       mesh.castShadow = material === carving || (material === concrete && kind !== 'fitting');
+      if (material === foliage && quality !== 'low') {
+        mesh.castShadow = true;
+        mesh.customDepthMaterial = foliage.depth;
+      }
       group.batches[kind] = mesh;
       mesh.setColorAt(0, tint);
       group.add(mesh);
@@ -99,6 +105,8 @@
       holographic ? buildHolographicExpansion : null,
       amberEnabled ? buildAmberExpanse : null,
       reclaimedEnabled ? buildReclaimedDistrict : null);
+    group.batches.flood.visible = group.batches.flood.count > 0;
+    if (group.batches.flood.visible) foliage.ensureLeaves();
     for (const mesh of batches) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -133,8 +141,11 @@
       const end = start + AfterlightWorld.length;
       data.visible = start < horizon && end > (rear > 0 ? -horizon : 0);
       // Handrails, ties and louvres share a small near-detail batch.
-      data.batches.vine.visible = start < (quality === 'low' ? 550 : 950);
-      data.batches.tree.visible = start < (quality === 'low' ? 880 : 1370);
+      const green = data.batches.flood.visible;
+      data.batches.vine.visible = green && start < (quality === 'low' ? 550 : 950);
+      data.batches.tree.visible = data.batches.sapling.visible = data.batches.snag.visible =
+        green && start < (quality === 'low' ? 880 : 1370);
+      data.batches.scrub.visible = green && start < (quality === 'low' ? 560 : 970);
       data.batches.fitting.visible = start < (quality === 'low' ? 560 : 940);
       // Draw near architecture first so opaque walls can hide distant detail.
       data.renderOrder = 1 + Math.abs(start + AfterlightWorld.length / 2) / AfterlightWorld.length;

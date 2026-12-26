@@ -9,6 +9,8 @@ const [World, build, capacity, district, expansion, climate, route, amber, amber
 // every vertex, including overhangs and sloping faces, fitting a unit box.
 const shapes = vm.runInNewContext(
   fs.readFileSync(__dirname + '/../assets/three.js', 'utf8') + '\n' +
+  fs.readFileSync(__dirname + '/../afterlight-world.js', 'utf8') + '\n' +
+  fs.readFileSync(__dirname + '/../afterlight-grove.js', 'utf8') + '\n' +
   fs.readFileSync(__dirname + '/../afterlight-architecture.js', 'utf8') +
   '\nafterlightShapes(THREE)', { console });
 assert.deepEqual(Object.keys(shapes).sort(), Object.keys(capacity).sort());
@@ -16,6 +18,12 @@ for (const [name, geometry] of Object.entries(shapes)) {
   const { position, normal } = geometry.attributes;
   assert.ok(position.count > 0 && position.count === normal.count, name);
   assert.ok(position.array.every(v => Math.abs(v) <= .500001), name + ' exceeds unit bounds');
+  if (geometry.attributes.growth) {
+    const { uv, growth } = geometry.attributes;
+    assert.equal(uv.count, position.count);
+    assert.equal(growth.count, position.count);
+    assert.ok(uv.array.every(n => n >= 0 && n <= 1));
+  }
   for (let i = 0; i < normal.count; i++) {
     const n = Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i));
     assert.ok(Math.abs(n - 1) < 1e-5, name + ' invalid normal');
@@ -251,22 +259,36 @@ for (const preview of Object.values(previews)) {
   const locked = World.create(658, allocate, buildPreview, preview.distance);
   assert.equal(locked.distance, preview.distance);
   assert.equal(locked.builds, 10);
+  const initial = snapshot(locked);
   for (const distance of [locked.distance, 48000, 480000, 960000]) {
     locked.seek(distance);
     assert.equal(locked.slots.length, 10);
     for (const slot of locked.slots) {
       assert.equal(slot.data.blocks.some(block => block[0] === 'sand'), Boolean(preview.amber));
+      const water = slot.data.blocks.filter(block => block[0] === 'flood');
+      assert.equal(water.length, preview.reclaimed ? 1 : 0);
+      if (preview.reclaimed) {
+        const [, , y, d, , , span] = water[0];
+        assert.equal(y, -59);
+        assert.equal(d - span / 2, 0);
+        assert.equal(d + span / 2, L);
+        assert.ok(slot.data.blocks.some(block => block[0] === 'scrub'));
+      }
     }
     assert.equal(locked.slots.some(slot => slot.data.blocks.some(block => block[0]==='tree')),Boolean(preview.reclaimed));
     const air = preview.climate(distance);
     assert.equal(Boolean(air.dust), Boolean(preview.amber));
     assert.equal(air.strength > 0, Boolean(preview.holographic));
   }
+  locked.seek(preview.distance);
+  assert.equal(snapshot(locked), initial);
 }
 for(let i=0;i<200;i++){
   const layout=(...args)=>inspect(...args,district,expansion,amber,buildReclaimed);
   const green=World.create((i*334711)>>>0,allocate,layout,33645);
   green.seek(36000);
+  // Exercise later arrangements, including changes in basin / bridge cadence.
+  green.seek((90+i)*L);
 }
 console.log('District previews start in place and retain their layouts and climate at long distances');
 const world = World.create(658, allocate, inspect);

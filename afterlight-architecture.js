@@ -1,125 +1,5 @@
 'use strict';
 
-// Shared growth meshes. Instance transforms vary size and placement.
-function reclaimedGrowth(T) {
-  function mesh(build) {
-    const points=[], growth=[], crowns=[];
-    function triangle(a,b,c,kind) {
-      points.push(...a,...b,...c);
-      growth.push(kind,kind,kind);
-    }
-    function tube(rings, kind) {
-      for (let row=1;row<rings.length;row++) {
-        const a=rings[row-1], b=rings[row];
-        for (let i=0;i<a.length;i++) {
-          const j=(i+1)%a.length;
-          triangle(a[i],a[j],b[j],kind);
-          triangle(a[i],b[j],b[i],kind);
-        }
-      }
-    }
-    function crown(center, radii, draw) {
-      const first=points.length/3;
-      draw();
-      crowns.push({first,end:points.length/3,center,radii});
-    }
-    build(triangle,tube,crown);
-    const shape=new T.BufferGeometry();
-    shape.setAttribute('position',new T.Float32BufferAttribute(points,3));
-    shape.setAttribute('growth',new T.Float32BufferAttribute(growth,1));
-    shape.computeVertexNormals();
-    const normals=shape.attributes.normal;
-    for(const {first,end,center,radii} of crowns) {
-      for(let i=first;i<end;i++){
-        const normal=center.map((v,axis)=>(points[i*3+axis]-v)/(radii[axis]**2));
-        const length=Math.hypot(...normal);
-        normals.setXYZ(i,normal[0]/length,normal[1]/length,normal[2]/length);
-      }
-    }
-    return shape;
-  }
-  const ring=(x,y,z,width,depth,n,phase=0)=>Array.from({length:n},(_,i)=>{
-    const a=i*2*Math.PI/n;
-    return [x+Math.sin(a+phase)*width,y,z+Math.cos(a+phase)*depth];
-  });
-  const tree=mesh((triangle,tube,crown)=>{
-    tube([ring(0,-.5,0,.06,.057,7),ring(-.022,-.31,0,.038,.039,7),
-      ring(.012,-.10,.014,.025,.027,7),ring(.019,.25,.012,.008,.009,7)],0);
-    for(let i=0;i<5;i++){
-      const a=i*2.4, x=Math.cos(a), z=Math.sin(a);
-      tube([ring(x*.124,-.499,z*.116,.009,.01,5),
-        ring(x*.063,-.484,z*.057,.015,.017,5),
-        ring(0,-.43,0,.026,.027,5)],0);
-    }
-    for(let i=0;i<7;i++){
-      const a=i*2.39996, dx=Math.cos(a), dz=Math.sin(a);
-      const y=.084+i*.037+.042*Math.sin(i*1.8), spread=i<5?.263:.164;
-      tube([ring(0,-.26+i*.047,0,.024,.023,5),ring(dx*.14,y-.099,dz*.14,.013,.015,5),
-        ring(dx*spread,y,dz*spread,.005,.006,5)],0);
-      for(let j=0;j<3;j++){
-        const offset=(j-1)*.105;
-        const x=dx*(spread+.02*Math.sin(j*7+i))+dz*offset;
-        const z=dz*(spread+.02*Math.sin(j*7+i))-dx*offset;
-        const h=y+.04*Math.sin(i+j*3);
-        const w=(j===1?.143:.097)+.018*Math.sin(i*4.1+j*1.7);
-        const depth=w*(.77+.12*Math.cos(i+j));
-        const thickness=.079+.022*Math.sin(j+i*2.1);
-        const rings=[[-.78,.59],[-.34,.96],[.29,.94],[.76,.57]].map(([v,scale],row)=>
-          ring(x+.019*v,h+v*thickness,z-.018*v,w*scale,depth*scale,8,.27*i+.17*j)
-          .map(([px,py,pz],k)=>{
-            const ripple=1+.14*Math.sin(k*7+row*2+i+j*4);
-            return [x+(px-x)*ripple,py+.015*Math.sin(k*3.7+i*j),z+(pz-z)*ripple];
-          }));
-        const tone=.58+.055*((i*3+j)%5);
-        crown([x,h,z],[w,thickness,depth],()=>{
-          tube(rings,tone);
-          for(let k=0;k<8;k++){
-            const n=(k+1)%8;
-            triangle(rings[3][k],rings[3][n],[x+.016,h+thickness,z-.014],tone+.12);
-            triangle(rings[0][n],rings[0][k],[x-.014,h-thickness,z+.01],tone-.12);
-          }
-        });
-      }
-    }
-  });
-  const vine=mesh((triangle,tube)=>{
-    const strandLengths=[9,16,6,13,17,10,12,7,14];
-    for(let i=0;i<strandLengths.length;i++){
-      const base=-.35+i*.084, z=Math.sin(i*3.8)*.16;
-      const point=j=>[base+.037*Math.sin(i+j*.57)+.022*Math.sin(j*.23+i*2),
-        .5-j*.054,z+.116*Math.sin(j*.31+i)];
-      const stems=[];
-      for(let j=0;j<=strandLengths[i];j++){
-        const [x,y,depth]=point(j);
-        const width=.009-j*.00024;
-        stems.push(ring(x,y,depth,width,width*.89,4,i));
-      }
-      tube(stems,.39);
-      for(let j=1;j<strandLengths[i];j++){
-        const p=point(j);
-        for(let k=0;k<(j%3===0?3:2);k++){
-          const a=i*5+j*2.09+k*2.4;
-          const reach=.037+.029*(.5+.5*Math.sin(i*4+j*7+k));
-          const x=Math.cos(a)*reach, z=Math.sin(a)*reach;
-          const tip=[p[0]+x,p[1]-.051,p[2]+z];
-          const left=[p[0]+x*.56-z*.39,p[1]-.024,p[2]+z*.56+x*.39];
-          const right=[p[0]+x*.56+z*.39,p[1]-.031,p[2]+z*.56-x*.39];
-          const fold=[p[0]+x*.59,p[1]-.021,p[2]+z*.59];
-          const tone=.53+.075*((i+j+k)%5);
-          triangle(p,left,fold,tone);
-          triangle(left,tip,fold,tone);
-          triangle(p,fold,right,tone-.1);
-          triangle(right,fold,tip,tone-.1);
-        }
-      }
-    }
-  });
-  return {tree,vine};
-}
-
-// Amber stonework shares the same normalized bounds as the city kit.
-// Rings start at the front and wind towards +X. Keep the chiselled planes
-// flat shaded so the nose, eyelids and broken crown survive backlighting.
 function amberStonework(T) {
   function carve(rows) {
     const vertices=[];
@@ -244,7 +124,7 @@ function afterlightShapes(T) {
     ...reclaimedGrowth(T),
     box: cube, light: cube, fitting: cube,
     relay: loft([[0,.86],[.5,.66],[.69,.46],[.78,.46],[.84,.69],[.98,.82],[1,.9]],false,true),
-    sand,
+    sand, flood: new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
     taper: loft([[0, 1], [1, .72]]),
     pyramid: loft([[0, 1], [1, .38]]),
     flare: loft([[0, .46], [1, 1]]),
@@ -376,27 +256,43 @@ function afterlightMaterials(T, weather) {
       return color;
     }
     vec3 reclaimedConcrete(vec3 n, vec3 eye, vec2 uv, float shade, float detail) {
-      vec2 patina=texture2D(grain,uv*vec2(.0012,.00049)).rg;
-      float streak=texture2D(grain,uv*vec2(.011,.00017)).g;
-      float erosion=texture2D(grain,uv*vec2(.009,.006)).r;
-      vec2 joint=abs(fract(uv/vec2(11.,7.)+.5)-.5);
-      float gap=1.-smoothstep(.008,.046,min(joint.x,joint.y));
-      float edge=1.-smoothstep(0.,14.,extent.y*.5-panel.y);
-      float moss=smoothstep(.48,.77,patina.x*.59+erosion*.31+streak*.16+
-        .21*max(0.,n.y)+.19*edge);
-      // Water follows the vertical face below the roof and formwork joints.
-      float vertical=1.-smoothstep(.2,.75,n.y);
-      float runoff=texture2D(grain,uv*vec2(.017,.00028)).b;
-      float wetTrace=smoothstep(.49,.79,runoff*.68+streak*.32)*
-        vertical*(.34+.66*exp(-max(0.,extent.y*.5-panel.y)*.043));
-      float chipped=smoothstep(.56,.81,erosion*.72+patina.x*.28)*gap;
-      moss=max(moss,smoothstep(.44,.72,patina.x*.7+erosion*.3)*gap*(.31+.36*edge));
-      vec3 stone=tint*(.42+.32*patina.y+.15*streak+.16*erosion+.085*chipped);
-      stone*=1.-.37*wetTrace;
-      stone=mix(stone,vec3(.177,.226,.122)*(.7+.6*erosion),moss*.82);
-      float sky=.42+.42*max(0.,n.y)+.21*max(0.,dot(n,normalize(vec3(-.7,.58,.31))));
-      float gloss=pow(max(0.,1.-abs(dot(n,eye))),4.)*(1.-moss)*max(0.,n.y);
-      return stone*sky*(.52+.48*shade)*(1.-.34*gap*detail)+vec3(.115,.147,.159)*gloss;
+      // Preserve the panel grid, offset weathering across repeated parts.
+      vec2 plane=uv+extent.xy*1.71+extent.z*.449;
+      vec2 broad=texture2D(grain,plane*vec2(.00018,.00012)).rg;
+      vec3 wear=texture2D(grain,plane*vec2(.0011,.00059)).rgb;
+      vec3 pores=texture2D(grain,plane*.012).rgb;
+      float fleck=texture2D(grain,plane*.042).a;
+      float roof=smoothstep(.62,.92,n.y);
+      float drop=max(0.,extent.y*.5-panel.y);
+      float rim=exp(-drop*.14);
+      float base=exp(-abs(world.y+57.)*.06);
+      vec2 joint=abs(fract(uv/vec2(6.8,4.25)+.5)-.5);
+      float seam=1.-smoothstep(.003,.034,min(joint.x,joint.y));
+      float chipped=seam*smoothstep(.48,.88,pores.r*.63+wear.b*.37);
+      float streak=texture2D(grain,plane*vec2(.007,.00019)).g;
+      float runoff=texture2D(grain,plane*vec2(.024,.00038)).b;
+      float wet=smoothstep(.35,.85,streak*.31+runoff*.22+wear.b*.28+broad.r*.24+
+        rim*.14+base*.19)*(1.-roof*.46);
+      float crack=abs(fract((uv.x+uv.y*.34+wear.g*3.+pores.r*.48)/19.)-.5);
+      float split=(1.-smoothstep(.001,.011,crack))*smoothstep(.46,.64,broad.y);
+      float dirt=smoothstep(.36,.78,wear.r*.46+pores.g*.29+broad.g*.34);
+      float moss=smoothstep(.51,.79,dirt*.49+wet*.23+pores.r*.16+seam*.078+
+        roof*.19+rim*.09+base*.16);
+      float recess=1.-smoothstep(.22,.32,tint.b);
+      float rust=step(tint.b+.023,tint.r)*recess;
+      float glass=step(tint.r+.023,tint.b)*recess;
+      float stone=.63+.26*broad.x+.23*wear.g+.18*pores.r+.1*fleck;
+      vec3 baseColor=tint*stone*(1.-.39*wet-.21*dirt-.18*roof);
+      baseColor+=rust*wear.r*vec3(.13,.049,.013);
+      baseColor=mix(baseColor,vec3(.205,.255,.112)*(.5+.48*wear.b+.64*pores.g),moss*(1.-glass));
+      vec3 normal=normalize(n+detail*(pores-.5)*(.18+.17*moss));
+      float sun=max(0.,dot(normal,normalize(vec3(-.62,.76,.42))));
+      float ao=(1.-detail*(.42*seam+.35*split-.19*chipped))*(.76+.24*smoothstep(-.7,.4,n.y));
+      float gloss=clamp(.11+wet*.36+rust*.21+glass*.43-moss*.48,0.,1.);
+      float fresnel=pow(1.-abs(dot(normal,eye)),3.);
+      float reflection=gloss*(.055+.36*fresnel)*(.35+.77*roof+.34*glass);
+      vec3 light=vec3(.427,.46,.48)+max(0.,normal.y)*.24+vec3(.71,.68,.61)*sun;
+      return (baseColor*light+reflection*vec3(.71,.8,.86))*ao*(.51+.49*shade);
     }
     vec3 facade(vec3 eye) {
       vec3 n = normalize(surface);
@@ -662,23 +558,34 @@ function afterlightMaterials(T, weather) {
       }`
   });
   sand.onBeforeRender=bindShadow;
-  const foliage = new T.ShaderMaterial({
-    uniforms, side:T.DoubleSide,
-    vertexShader: 'attribute float growth; varying float plant;\n'+vertexShader.replace('void main() {','void main() { plant=growth;'),
-    fragmentShader: atmosphere + varyings + `
-      varying float plant;
+  // Reuse the sun's orthographic depth map as a height field. Sample the
+  // reflected direction above the canal for a soft silhouette of the quays.
+  const flood=new T.ShaderMaterial({
+    uniforms,vertexShader,
+    fragmentShader: atmosphere+varyings+`
       void main(){
         vec3 sight=world-cameraPosition;
         float d=length(sight);
-        vec3 n=normalize(surface);
-        float sun=max(0.,dot(n,normalize(vec3(-.46,.8,.38))));
-        float fleck=texture2D(grain,panel.xz*.055+panel.y*.023).r;
-        float shade=texture2D(grain,panel.xz*.016+panel.y*.038).g;
-        vec3 wood=vec3(.14,.137,.114);
-        vec3 leaves=tint*(.38+.53*plant+.33*fleck+.19*shade);
-        vec3 color=mix(wood,leaves,step(.25,plant))*(.55+.45*sun);
-        gl_FragColor=vec4(graded(aerial(color,sight/d,d),gl_FragCoord.xy/viewport.xy),1.);
+        vec3 ray=sight/d;
+        vec2 p=stable(world).xz;
+        vec2 wave=texture2D(grain,p/vec2(1380.,240.)+clock*vec2(.003,.008)).rg-.5;
+        wave+=.51*(texture2D(grain,p/vec2(640.,120.)-vec2(.006,.012)*clock).bg-.5);
+        vec3 bounce=reflect(ray,normalize(vec3(wave.x*.074,1.,wave.y*.13)));
+        float reflection=0.;
+        for(int i=1;i<=9;i++){
+          float stepIndex=float(i)+wave.x*.94+wave.y*.48;
+          float t=stepIndex*stepIndex*3.6;
+          vec3 at=world+bounce*t;
+          float cover=1.-visibleSky(at+vec3(.22*(at.y-world.y),0.,0.));
+          reflection=mix(reflection,1.,cover*(1.-t*.0025)*.49);
+        }
+        float sheen=.41+.48*pow(1.-abs(ray.y),3.);
+        vec3 water=mix(vec3(.079,.15,.141),skyColor(bounce),sheen*(1.-.88*reflection));
+        water*=.72+.28*visibleSky(world)+.09*wave.x;
+        gl_FragColor=vec4(graded(aerial(water,ray,d),gl_FragCoord.xy/viewport.xy),1.);
       }`
   });
-  return { carving: material(false,true), concrete: material(false), lights: material(true), sand, foliage };
+  flood.onBeforeRender=bindShadow;
+  const foliage = reclaimedFoliage(T,weather,varyings,vertexShader);
+  return { carving: material(false,true), concrete: material(false), lights: material(true), sand, foliage, flood };
 }

@@ -163,7 +163,7 @@ const Midnight = (() => {
         float altitude=smoothstep(-.12,.54,direction.y);
         vec3 p=stable(cameraPosition)+direction*1550.;
         float overcast=cloud(p);
-        vec3 daylight=mix(vec3(.644,.704,.751),vec3(.42,.49,.553),altitude);
+        vec3 daylight=mix(vec3(.731,.783,.839),vec3(.533,.603,.681),altitude);
         daylight+=vec3(.24,.25,.25)*(overcast-.43);
         if(reclaimed>=1.)return daylight;
         float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
@@ -266,11 +266,31 @@ const Midnight = (() => {
           sky=mix(sky,dustSky,amberAlong(ray,${AfterlightWorld.horizon}.));
         }
         if(reclaimed>0.){
-          float lowFog=exp(-abs(middle.y+104.+109.*(clouds-.5))*.012);
-          float basin=1.-smoothstep(-341.,-146.,endPoint.y);
-          float ravine=d*(.00055+.00132*lowFog)+.23*well*smoothstep(55.,340.,d);
-          ravine+=basin*3.3*smoothstep(190.,560.,d);
-          vec3 greyMist=mix(vec3(.345,.431,.484),sky,smoothstep(110.,1440.,d));
+          // A breathing layer of low mist with gaps over the reservoir.
+          // All longitudinal frequencies close at the floating origin wrap.
+          float drift=textureLod(grain,vec2(endPoint.x+clock*5.,endPoint.z+endPoint.y*2.)/15360.,.8).g;
+          float opening=.5+.5*sin(middle.z*.00327249235+clock*.046+middle.x*.003);
+          float shelfY=-21.+(drift-.5)*84.+(clouds-.5)*108.;
+          float pool=exp(-abs(endPoint.y-shelfY)*.026);
+          float low=1.-smoothstep(-68.,48.,endPoint.y);
+          float ravine=d*(.00116+.00085*clouds+.00047*low-.00062*opening);
+          ravine+=smoothstep(74.,460.,d)*pool*(.36+1.1*drift)*(1.-.84*opening);
+          ravine+=low*.76*(1.-opening)*smoothstep(115.,380.,d);
+          ravine*=smoothstep(-25.,225.,d);
+          vec3 greyMist=mix(vec3(.46,.555,.627),sky,smoothstep(210.,1280.,d));
+          greyMist+=pool*.073;
+          // Short light integration along the visible segment. Only gaps
+          // in the cloud cover and the cached shadow map admit shafts.
+          if(opening>.62){
+            float rays=0.;
+            for(int i=0;i<5;i++){
+              vec3 at=cameraPosition+ray*min(410.,d)*(.1+float(i)*.2);
+              vec2 uv=stable(at).xz+vec2(at.y*.22+clock*1.5,0.);
+              float gap=textureLod(grain,uv/vec2(6920.,7680.),.5).b;
+              rays+=smoothstep(.51,.84,gap)*visibleSky(at);
+            }
+            greyMist+=vec3(.108,.102,.077)*rays*(opening-.62);
+          }
           optical=mix(optical,ravine*strengths.y,reclaimed);
           mist=mix(mist,greyMist,reclaimed);
         }

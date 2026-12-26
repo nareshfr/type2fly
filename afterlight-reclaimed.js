@@ -8,137 +8,410 @@ const ReclaimedDistrict = {
 };
 
 function buildReclaimedDistrict({ section, path, block, mass, box, range, pick }) {
-  const floor = -460;
-  const concrete = 0x565e61, rib = 0x677075, recess = 0x30393c, metal = 0x505651;
-  const bounds = path.envelope(0, AfterlightWorld.length);
-  const level = path.sample(230).y;
-  const edge = side => side > 0 ? bounds.right : bounds.left;
-  const leaf = () => pick([0x455740, 0x4c603f, 0x3c513e, 0x566747]);
+  const floor=-118, water=-59, length=AfterlightWorld.length;
+  const concrete=0x818685, light=0x9a9d95, dark=0x626965, glass=0x263239, iron=0x483e35;
+  const leaf=()=>pick([0x566936,0x566c46,0x485c39,0x415739,0x677440]);
+  const bounds=path.envelope(0,length), level=path.sample(240).y;
+  const edge=side=>side>0?bounds.right:bounds.left;
+  const fit=(...args)=>block('fitting',...args);
+  const id=section-ReclaimedDistrict.firstSection;
+  // A fixed approach gives way to seeded neighbourhoods. Leave the approach
+  // to each regulator clear so its silhouette emerges over the flooded basin.
+  const landmark=id%11===3;
+  const basin=id%11===2 || (!landmark && id>4 && range(0,1)<.18);
+  const side=id===0?1:pick([-1,1]);
+  const centre=(bounds.left+bounds.right)/2;
+  const gap=bounds.right-bounds.left;
 
-  function tree(x, y, d, height, width) {
-    block('tree', x,y+height/2,d,width,height,width*.88,leaf(),range(-.3,.3));
+  function scrub(x,y,d,w,h){
+    block('scrub',x,y+h/2-.15,d,w,h,w*.84,leaf(),range(-2,2));
   }
-
-  function terrace(side, x, roof, d, width, depth, count) {
-    box(x,roof-5,d,width,10,depth,concrete);
-    const lip = x-side*width*.46;
-    box(lip,roof+1,d,4,3,depth,rib);
-    for (let i=0; i<count; i++) {
-      const at = d+depth*((i+.5)/count-.5)+Math.sin(i*2.4+d)*6;
-      const trunk=x+side*range(-width*.32,-width*.07);
-      const height=range(19,33), crown=range(23,38);
-      // Raised beds survive beside the former parapet. The trunk starts
-      // slightly inside the bed so the exposed roots meet the surface.
-      box(trunk,roof+.52,at,Math.min(19,crown*.61),1.5,13,recess,side*.07);
-      tree(trunk,roof+1.16,at,height,crown);
-      tree(x+side*range(-width*.23,width*.4),roof-.13,at-7,range(5,11),range(12,22));
-      tree(lip+side*3,roof+2.37,at+4,range(2,5),range(5,11));
-      const fall = range(14,44);
-      const outer=x-side*width*.5;
-      const trail=at+range(-8,8);
-      block('vine',outer+side*.45,roof-fall/2+2.6,trail,range(9,15),fall,4.2,leaf(),Math.PI/2);
-    }
-    box(x+side*width*.23,roof+4,d+depth*.2,11,8,11,metal);
-    for(let i=0;i<4;i++) box(x+side*width*.23,roof+1.8+i*1.35,d+depth*.2+5.6,8,.45,1.5,recess);
-  }
-
-  function megatower(side, d, close, broken) {
-    const x = edge(side)+side*close;
-    const podium = level-range(18,38);
-    mass('citadel',x+side*27,floor,podium-4,d,137,142,concrete);
-    terrace(side,x,podium,d,106,137,4);
-    const top = level+range(126,211);
-    const back = x+side*81;
-    mass('shaft',back,floor,top-12,d,89,109,recess);
-    const front = back-side*48;
-    for (const end of [-1,1]) {
-      mass('taper',front,floor,top-9,d+end*45,30,24,rib);
-      mass('fin',front-side*12,podium-45,podium+51,d+end*43,50,31,concrete,
-        side>0?0:Math.PI);
-    }
-    // Horizontal floor edges sit behind the exposed columns.
-    for (let y=podium+19; y<top-20; y+=19) {
-      const missing=broken && y>podium+49 && y<podium+105;
-      box(front+side*(missing?23:8),y,d,missing?32:51,3.8,87,missing?metal:concrete);
-      if (!missing) for (const z of [-28,0,28]) box(front-side*5,y+9,d+z,3,18,4,metal);
-    }
-    if(broken)mass('breach',back+side*6,top-31,top+20,d,65,84,concrete);
-    terrace(side,back-side*18,top,d,broken?89:116,117,3);
-    if (broken) {
-      box(front-side*14,podium+27,d+19,34,5,48,concrete,0,side*.61);
-      box(front-side*25,podium+17,d+21,28,2.2,3,metal,0,side*.59);
+  function garden(x,y,d,h,kind='tree'){
+    const width=h*(kind==='sapling'?.95:1.35);
+    // The dark, uneven root plate doubles as a soft contact shadow.
+    block('drum',x,y+.09,d,width*.49,.32,width*.4,0x342f25,range(-1,1));
+    block(kind,x,y+.11+h/2,d,width,h,width*.88,leaf(),range(-3,3));
+    for(let i=0;i<3;i++){
+      const a=i*2.1+d, r=width*range(.14,.28);
+      scrub(x+Math.sin(a)*r,y,d+Math.cos(a)*r,range(8,15),range(3,7));
     }
   }
-
-  function exchange(side,d) {
-    const x=edge(side)+side*142;
-    const roof=level-29;
-    mass('pyramid',x+side*65,floor,roof,d,211,158,concrete);
-    mass('shaft',x+side*165,floor,roof+151,d-20,113,97,rib);
-    terrace(side,x,roof,d,136,146,5);
-    terrace(side,x+side*94,roof+49,d+32,101,83,3);
-    mass('flare',x+side*105,roof-14,roof+44,d+32,65,73,concrete);
-    const bay=x+side*163;
-    box(bay,roof+155,d-20,122,9,107,concrete);
-    for(const dz of [-32,32]){
-      mass('taper',bay+side*48,roof+49,roof+155,d-20+dz,27,20,rib);
-    }
-    box(bay,roof+99,d-20,127,5,68,metal);
+  function ivy(x,y,d,drop,w,along=false){
+    block('vine',x,y+.45-drop/2,d,w,drop,range(3,6),leaf(),along?Math.PI/2:0);
+    scrub(x,y-.4,d,Math.min(w,8),range(1.6,3.9));
   }
 
-  function crossing(d, connected=false) {
-    const y = connected ? bounds.high+96 : level+range(38,75);
-    if(connected){
-      const start=edge(-1)-85, end=edge(1)+85;
-      box((start+end)/2,y,d,end-start,9,29,concrete);
-      box((start+end)/2,y+6,d-14,end-start,3,2,rib);
+  // Only plant the open strip along the parapet. The rest of each roof
+  // belongs to the next setback, access core or mechanical room.
+  function roof(s,x,y,d,w,l,count){
+    box(x,y-3.4,d,w,6.8,l,concrete);
+    const rim=x-s*w/2;
+    box(rim+s*1.5,y+.66,d,3,1.54,l,dark);
+    box(rim+s*1.5,y-6.5,d,3.2,1.6,l,iron);
+    for(let i=0;i<count;i++){
+      const at=d+(i+.5-count/2)*(l-20)/count+range(-6,6);
+      const kind=range(0,1)<.07?'snag':i%3===1?'sapling':'tree';
+      garden(rim+s*range(15,22),y,at,range(18,29),kind);
+      ivy(rim,y+1.28,at+range(-7,7),range(10,42),range(9,21),true);
     }
-    for (const side of [-1,1]) {
-      const tip = edge(side)+side*range(60,84);
-      const span = range(162,199);
-      const x = tip+side*span/2;
-      const pier = tip+side*span*.62;
-      mass('taper',pier,floor,y-7,d,37,34,concrete);
-      mass('flare',pier,y-65,y-4,d,69,43,rib);
-      box(x,y,d,span,9,29,concrete);
-      box(x,y+5,d-14.5,span,3.2,3,rib);
-      if(!connected){
-        box(tip-side*10,y-5,d,26,7,24,concrete,0,side*.49);
+    if(count){
+      const z=d-l*.5;
+      for(let i=0;i<3;i++){
+        const at=rim+s*(6+i*10+range(-2,2));
+        ivy(at,y,z,range(9,33),range(7,19));
       }
-      for (let i=0;i<6;i++) {
-        const length=range(7,19);
-        if(!connected)box(tip-side*length*.43,y-3,d+(i-2.5)*4.4,length,.85,.9,metal,0,side*.36);
-        const fall=range(12,39);
-        const at=tip+side*(10+i*21+4*Math.sin(i*2.7));
-        const edge=d+(i%3===0?-14.2:14.2);
-        block('vine',at,y+4.9-fall/2,edge,range(8,15),fall,4.5,leaf());
-      }
-      tree(x+side*10,y+5,d,range(11,17),range(14,18));
     }
   }
 
-  const beat = (section-ReclaimedDistrict.firstSection)%5;
-  const closeBank = beat===0 || beat===3 ? -1 : 1;
-  box(0,floor-12,240,4200,24,AfterlightWorld.length,recess);
-  if(beat===2 || beat===3)exchange(closeBank,range(144,187));
-  else megatower(closeBank,range(125,177),range(94,110),beat===4);
-  if(beat!==2) megatower(-closeBank,range(280,329),range(119,178),beat===1);
-  if (beat===0 || beat===1 || beat===3) crossing(229,beat===3);
-  else {
-    const x=edge(-closeBank)-closeBank*129;
-    const roof=level-57;
-    mass('fin',x,floor,roof,244,96,110,concrete,closeBank>0?Math.PI:0);
-    terrace(-closeBank,x,roof,244,100,114,3);
+  function plantRoom(x,y,d){
+    box(x,y+6,d,18,12,19,iron);
+    box(x,y+12,d,19,1.7,20,dark);
+    for(let i=0;i<6;i++)fit(x,y+2+i*1.55,d-9.9,15,.9,1.7,glass,0,.02);
+    for(const dx of [-6,4])block('drum',x+dx,y+16,d+3,3,9,3,iron);
   }
 
-  // Remote service towers recede through the blue-grey valley.
-  for(const side of [-1,1]){
-    for(let i=0;i<2;i++){
-      const x=edge(side)+side*range(312+i*168,418+i*195);
-      const d=119+i*203+range(-20,20), top=level+range(100,283);
-      const w=range(62,136), depth=range(67,117);
-      mass(pick(['shaft','citadel','fin']),x,floor,top,d,w,depth,concrete);
-      mass('taper',x+side*12,top-26,top+range(20,56),d,w*.48,depth*.67,rib);
+  // The structural spine is set behind a hollow arcade. Floor plates are
+  // supported on two sides. Damaged bays retain their exposed service cage.
+  function tower(s,d,offset,type){
+    const x=edge(s)+s*offset;
+    const residential=type==='terrace', ruined=type==='ruin', works=type==='works';
+    const w=Math.min(2*(offset-47),range(98,133)),l=range(109,143);
+    const podium=level+range(-39,-17);
+    const h=residential?range(90,154):works?range(57,104):range(170,320);
+    const crown=podium+h;
+    const c=pick([light,concrete,dark]);
+    const core=x+s*(w*.5+28);
+    const face=d-l*.37;
+    const wet=range(0,1)>.32;
+    mass('taper',x+s*6,floor,podium-3,d,w+10,l+8,dark);
+    for(const k of [-1,1]){
+      mass('flare',x-s*(w*.5-17),floor,podium-5,d+k*l*.31,32,23,c);
+      box(x-s*(w*.5-3),podium-15,d+k*l*.31,6,24,9,dark);
+    }
+    roof(s,x,podium,d,w,l,wet?4:2);
+    mass('shaft',core,floor,crown-4,d+7,w*.84,l*.79,dark);
+    if(residential){
+      for(let i=0;i<3;i++){
+        const y=podium+h*i/3, top=y+h/3;
+        const u=x+s*(28+i*31);
+        box(u,(y+top)/2-2,d,71,top-y-3,l*.76,glass);
+        for(let j=1;j<=3;j++)box(u,y+j*h/12-4,d,76,2.4,l*.79,c);
+        for(let j=-2;j<=2;j++)box(u-s*36,(y+top)/2,d+j*18,6,top-y,4,concrete);
+        roof(s,u,top,d,88,l*.84,i===1&&!wet?0:3);
+      }
+    }else if(works){
+      box(core-s*23,crown-20,d,118,39,l*.82,dark);
+      for(let i=-1;i<=1;i++){
+        const at=d+i*33,u=x+s*9;
+        block('drum',u,podium+h*.46,at,31,h*.96,31,concrete);
+        for(let j=1;j<=4;j++)block('drum',u,podium+h*j*.18,at,32,2,32,iron);
+        block('pipe',u+s*28,crown-11,at,64,6,6,iron);
+      }
+      roof(s,core,crown,d,113,l*.91,1);
+      for(let j=0;j<3;j++){
+        const top=crown+range(39,102);
+        mass('taper',core+s*26,crown,top,d-34+j*34,16,16,iron);
+        box(core+s*26,top,d-34+j*34,14,4,14,concrete);
+      }
+    }else{
+      const front=core-s*46;
+      const lift=core+s*36;
+      mass('taper',lift,floor,crown+range(15,49),d+19,33,l*.61,c);
+      // Recessed glazing, exposed slabs and ribs on the approach face.
+      box(core,crown-h*.5,face+13,76,h,11,glass);
+      for(const k of [-1,1]){
+        mass('box',core+k*39,podium,crown,face,16,26,c);
+        mass('fin',front,podium-16,podium+h*.51,d+k*39,47,20,concrete,s<0?Math.PI:0);
+        mass('taper',front,podium,crown,d+k*38,22,23,c);
+        box(core+k*39,crown-h*.49,face-13,4,h*.97,2,dark);
+      }
+      const breach=range(.26,.59)*h;
+      for(let y=12;y<h-10;y+=13){
+        if(ruined && Math.abs(y-breach)<29)continue;
+        box(core-s*5,podium+y,d-4,95,2.6,l*.82,c);
+        for(const k of [-1,0,1])fit(core+k*14,podium+y+5,face-3,1.4,12,1.8,iron);
+      }
+      for(const k of [-1,1]){
+        box(front-s*3,podium+h*.5,d+k*13,3,h,3,iron);
+        box(core+k*19,podium+h*.5,face-4,3,h,3,dark);
+      }
+      if(ruined){
+        const y=podium+breach+9;
+        box(front,y,d-23,56,4,43,c,0,s*.53);
+        for(let i=0;i<5;i++)fit(front-s*17,y-11,d-38+i*7,33,1,1,iron,0,s*.58);
+        ivy(front-s*20,y-8,d-44,32,17);
+      }else{
+        box(core,crown-27,d,110,28,l*.83,c);
+        box(core,podium+h*.42,d,105,14,l*.87,c);
+      }
+      roof(s,core,crown,d,122,l*.94,wet?3:0);
+      plantRoom(lift,crown,d-26);
+    }
+    if(!residential && !works)plantRoom(x-s*7,podium,d-27);
+  }
+
+  // Two concourses meet the rail alignment even where the midspan is gone.
+  function railway(d,broken){
+    const y=broken?level+range(12,35):bounds.high+range(83,139);
+    for(const s of [-1,1]){
+      const pier=edge(s)+s*(broken?136:111);
+      const at=pier+s*91;
+      const tip=broken?edge(s)+s*range(53,65):centre;
+      const x=(tip+at)/2, span=Math.abs(at-tip);
+      mass('taper',pier,floor,y-5,d,35,34,dark);
+      mass('flare',pier,y-42,y-5,d,76,38,concrete);
+      for(const k of [-1,1]){
+        box(pier+k*15,(y+floor-6)*.5,d,5,y-floor-6,36,dark);
+        box(pier+k*28,y-21,d-16,47,3,3,dark,0,k*.68);
+      }
+      mass('box',at,floor,y+7,d,58,58,dark);
+      box(at,y+6,d,78,21,53,glass);
+      for(let i=-2;i<=2;i++)box(at+i*16,y+9,d-27,5,22,6,concrete);
+      box(at,y+20,d,92,7,61,light);
+      garden(at,y+23.5,d,18);
+      box(x,y,d,span,10,32,concrete);
+      for(const k of [-1,1]){
+        box(x,y+6,d+k*15,span,3.4,2.4,light);
+        box(x,y-5,d+k*10,span,3.4,4,iron);
+        fit(x,y+9,d+k*15,span,.65,.65,iron);
+        for(let j=5;j<span;j+=16)fit(tip+s*j,y+8,d+k*15,.6,2,.6,iron);
+      }
+      if(broken){
+        const angle=s*range(.32,.71);
+        // Exposed slumped track bed, split into torn longitudinal planks.
+        for(let j=-2;j<=2;j++){
+          const tilt=angle*(1+.53*Math.sin(j*49+s*8));
+          box(tip-s*3,y-2,d+j*6,21,4,5.8,dark,0,tilt);
+          fit(tip-s*8,y-4,d+j*6,28,1,1,iron,0,tilt);
+        }
+        block('breach',tip+s*7,y,d,21,12,31,dark,0,angle);
+        for(let j=-3;j<=3;j++){
+          const run=range(12,26);
+          box(tip-s*run*.28,y-4,d+j*4,run,range(.6,2),1.2,iron,0,angle+range(-.28,.2));
+        }
+      }
+      for(let i=0;i<6;i++){
+        const u=tip+s*(7+i*range(10,17));
+        ivy(u,y+7.3,d-16,range(13,broken?57:41),range(9,19));
+      }
+      garden(pier,y+5,d,22,'sapling');
+      if(broken){
+        garden(tip+s*24,y+5,d,26);
+        ivy(tip,y+5,d-9,range(32,57),15,true);
+        for(let j=0;j<7;j++)scrub(tip+s*(6+j*9),y+5,d-10,13,range(4,10));
+      }
+    }
+  }
+
+  // An abandoned flood regulator. Segment centres, ribs and the remaining
+  // inner rail follow a single arc, anchored inside two massive pump houses.
+  function regulator(d){
+    const radius=111+gap/2;
+    const y=level-16, step=Math.PI/38;
+    for(let i=-5;i<=43;i++){
+      const a=i*step;
+      const segment=(r,w,h,z,depth,color)=>box(centre+r*Math.cos(a),y+r*Math.sin(a),d+z,w,h,depth,color,0,a);
+      segment(radius+10,3,(radius+10)*step*1.05,1,11,iron);
+      const damage=side<0?i:38-i;
+      if(damage>=11&&damage<=14){
+        segment(radius-4,2,radius*step*1.1,2,5,iron);
+        box(centre+(radius+3)*Math.cos(a),y+(radius+3)*Math.sin(a),d,21,2,3,dark,0,a+(i%2?.67:-.67));
+        continue;
+      }
+      segment(radius,16,radius*step*1.09,0,23,concrete);
+      segment(radius-7,5,(radius-7)*step*1.06,-1,26,dark);
+      if(i%3===0)segment(radius,26,radius*step*.27,-2,30,light);
+      if(i%4===0&&i>0&&i<38)ivy(centre+radius*Math.cos(a),y+radius*Math.sin(a),d-12,range(17,42),15);
+    }
+    for(const s of [-1,1]){
+      const x=centre+s*radius;
+      mass('taper',x,floor,y+15,d,99,112,concrete);
+      for(let i=0;i<4;i++){
+        block('drum',x+s*(29+i*9),y+3,d+23,13,48+i*9,13,iron);
+      }
+      box(x+s*34,y+11,d+23,66,4,27,dark);
+      box(x,y-9,d,85,18,115,glass);
+      roof(s,x,y,d-35,92,55,2);
+      for(let i=-2;i<=2;i++)box(x+i*16,y-28,d-52,7,55,15,dark);
+    }
+  }
+
+  // Remains of the public gardens. Fit one bank opposite a tower, close
+  // to the local route, with a second lower step falling into the canal.
+  function conservatory(s,d,deep){
+    const local=path.envelope(d-90,d+90);
+    const rim=(s>0?local.right:local.left)+s*(deep?63:39);
+    const y=Math.max(water+12,level-(deep?range(33,52):range(16,26)));
+    const x=rim+s*61, rear=x+s*59;
+    mass('box',x+s*7,floor,y-5,d,119,132,glass);
+    for(const rise of [18,37,56]){
+      if(y-rise<water)continue;
+      box(x,y-rise,d,119,2.5,138,dark);
+      for(let i=-2;i<=2;i++)fit(x+i*21,y-rise+4,d-69,2,9,2,iron);
+    }
+    mass('taper',rear,floor,y+range(38,93),d+26,48,74,concrete);
+    for(let i=0;i<4;i++){
+      const u=rim+s*(i*24+13);
+      box(u,(y+floor)/2,d-66,12,y-floor,12,concrete);
+      fit(u,y-31,d-72,5,49,1,iron);
+    }
+    for(let i=-2;i<=2;i++){
+      box(rim+s*7,(y+floor)/2,d+i*28,13,y-floor,9,concrete);
+      fit(rim+s*1.1,y-31,d+i*28,2,49,4,dark);
+    }
+    box(x,y-4,d,122,8,144,dark);
+    box(x,y-10,d,118,3,142,iron);
+    box(rim+s*2,y+.7,d,4,1.5,144,concrete);
+    box(x,y+.65,d-71,122,1.4,2,concrete);
+    plantRoom(x+s*12,y,d-35);
+    for(let i=0;i<5;i++){
+      const z=d-51+i*24;
+      const h=i===1?38:range(18,31);
+      garden(rim+s*range(29,34),y,z,h,i===3?'sapling':'tree');
+      garden(x+s*range(-8,16),y,z+8,range(14,27),'sapling');
+      ivy(rim,y+1.45,z,range(15,56),range(13,25),true);
+      ivy(rim+s*(10+i*19),y+1.35,d-72,range(12,45),range(11,25));
+      for(let j=0;j<4;j++){
+        const at=z+j*6;
+        scrub(rim+s*range(9,19),y,at,range(10,21),range(3,10));
+        scrub(rim+s*4,y+1,at,range(5,11),range(1.3,4));
+      }
+    }
+    if(!deep){
+      const at=rim+s*72;
+      box(at,y+11,d+45,67,21,42,glass);
+      box(at,y+22,d+45,78,4,46,light);
+      for(let i=-1;i<=1;i++){
+        box(at+i*26,y+10,d+23,6,22,7,dark);
+        ivy(at+i*26,y+24,d+22,range(10,27),19);
+        garden(at+i*25,y+24,d+43,range(16,25));
+      }
+    }
+  }
+
+  // Silted railway cutting. Interrupted flooded plots obscure the water
+  // plane beneath the route in denser sections.
+  function spillway(s,d){
+    const y=bounds.low-49;
+    const reach=gap+range(70,147);
+    const x=edge(s)+s*(89-reach*.5);
+    box(x,(y+floor)/2,d,reach,y-floor,123,dark);
+    box(x,y,d,reach+5,4,126,concrete);
+    for(let j=0;j<4;j++){
+      const u=x+s*reach*(j/4-.36);
+      box(u,y+2,d,4,2.5,126,iron);
+      box(u,y-16,d-61,13,31,12,concrete);
+      for(let i=0;i<4;i++)scrub(u+range(-8,8),y+1,d+i*24-39,range(17,34),range(7,15));
+      ivy(u,y+2,d-64,range(8,19),14);
+    }
+  }
+
+  // Continuous water datum with raised flood walls, service roads and
+  // cut-throughs. Every piece ends inside this section's streaming bounds.
+  block('flood',0,water,240,3800,1,length,0x485f61);
+  if(id===0){
+    // The last Amber dune descends to -460. Close the full drop so there
+    // is never a view under the reservoir while approaching the district.
+    mass('box',0,-461,water+1,15,4200,18,dark);
+    box(0,water+1,13,4200,2,21,concrete);
+    for(let i=-15;i<=15;i++){
+      const x=i*59;
+      mass('taper',x,-460,water+1,7,21,14,concrete);
+      box(x,-146,8,31,91,8,glass);
+      for(let j=0;j<3;j++)box(x,-127-j*21,5,34,4,7,iron);
+    }
+  }
+  for(const s of [-1,1]){
+    const bank=edge(s)+s*(basin?range(127,167):range(51,77));
+    const lip=water+range(4,14);
+    const d=range(178,282);
+    box(bank+s*86,lip-22,d,172,44,334,dark);
+    box(bank+s*9,lip,d,19,2,330,concrete);
+    for(let i=0;i<7;i++){
+      box(bank+s*4,lip-13,d+(i-3)*49,13,29,13,concrete);
+      if(i%2===0)garden(bank+s*12,lip+1,d+(i-3)*49,range(13,26),'sapling');
+    }
+    for(let i=0;i<3;i++){
+      const top=Math.min(lip+range(12,51),Math.max(lip+6,level-34));
+      const at=d+(i-1)*109,u=bank+s*range(48,95);
+      box(u,(top+water)/2,at,68,top-water+2,73,dark);
+      box(u,top,at,74,4,80,concrete);
+      for(let j=-2;j<=2;j++)box(u+j*12,top-9,at-37,5,22,6,glass);
+      scrub(u,top+2,at,36,12);
+    }
+  }
+  if(!basin && !landmark && id%3!==0 && bounds.low>-13){
+    const d=range(114,358), y=Math.max(water+6,bounds.low-range(46,61));
+    box(centre,y,d,gap+229,6,19,concrete);
+    for(const k of [-1,1]){
+      box(centre,y+3,d+k*9,gap+229,2,1,dark);
+      mass('flare',edge(k)+k*44,floor,y-2,d,27,24,dark);
+    }
+  }
+  if(!basin && !landmark && id%4!==1 && bounds.low>-10)spillway(side,range(145,336));
+  if(landmark)regulator(266);
+  else if(id%11===0 || (!basin && id>4 && range(0,1)<.24))railway(251,true);
+  else if(id%11===1 || (!basin && range(0,1)<.35))railway(245,false);
+
+  const close=basin?range(170,202):range(97,113);
+  if(!landmark){
+    tower(side,range(103,128),close,id===0?'ruin':pick(['ruin','tower','works','terrace']));
+    tower(-side,range(332,361),basin?206:range(96,134),id===0?'tower':pick(['tower','ruin','terrace']));
+  }
+  if(!basin && !landmark){
+    conservatory(-side,id===0?180:range(114,163),false);
+    if(id%3!==1)conservatory(side,range(344,376),true);
+  }
+  // Secondary blocks and raised links along the old city grid.
+  for(const s of [-1,1]){
+    const u=edge(s)+s*(basin?339:range(226,330));
+    const start=range(76,121), end=range(344,399);
+    const top=level+range(124,338);
+    for(const d of [start,end]){
+      const roof=top+range(-68,52);
+      const classic=(d===start)===(s===side);
+      mass(classic?'shaft':'taper',u,floor,roof,d,117,126,classic?dark:concrete);
+      // A split service core, louvred galleries and a deep vertical slot
+      // break up the unlit outer walls even from across the basin.
+      const front=d-54;
+      const z=roof-32;
+      box(u,(z+floor)*.5,front,56,z-floor,12,glass);
+      for(const k of [-1,1]){
+        mass('taper',u+k*39,floor,z+22,front,24,31,light);
+        mass('fin',u-s*45,floor,z-31,d+k*34,58,37,classic?concrete:dark,s>0?0:Math.PI);
+      }
+      if(classic){
+        for(let j=0;j<8;j++){
+          const row=z-j*26;
+          box(u,row,front-7,71,4,8,concrete);
+          box(u-s*49,row,d,19,4,96,dark);
+        }
+      }else{
+        for(let j=-1;j<=1;j++)box(u+17*j,(floor+z)/2,front-6,5,z-floor,7,dark);
+        box(u,roof-71,d,128,13,133,dark);
+      }
+      mass('taper',u+s*41,floor,roof+range(24,86),d+13,49,77,dark);
+      box(u,roof-9,d,126,23,139,light);
+      for(let i=-1;i<=1;i++)box(u+i*22,roof-1,d-47,9,range(28,79),18,dark);
+      for(let i=0;i<3;i++)scrub(u+i*23,roof+2,d,33,range(8,21));
+    }
+    box(u,top-81,(start+end)/2,34,15,end-start,dark);
+    box(u,top-73,(start+end)/2,37,3,end-start,concrete);
+    if(basin || landmark){
+      // Service chases on the reservoir walls.
+      const x=u-s*78;
+      for(let j=-1;j<=1;j++){
+        mass('drum',x,floor,top-88,240+j*25,16,16,iron);
+        box(x+s*42,top-91,240+j*25,91,11,16,dark);
+      }
+      box(x+s*49,(top+floor-95)/2,240,103,top-95-floor,92,concrete);
+      for(let i=0;i<5;i++)box(x+s*9,top-121-i*28,240,42,5,102,dark);
+    }
+    for(let i=0;i<4;i++){
+      const x=u+s*range(149,451),d=76+i*112;
+      const h=level+range(40,437);
+      mass(pick(['shaft','taper','citadel']),x,floor,h,d,range(81,182),117,dark);
+      mass('taper',x+s*17,h-12,h+range(19,86),d,48,63,concrete);
     }
   }
 }
