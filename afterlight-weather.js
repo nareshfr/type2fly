@@ -206,6 +206,41 @@ const Midnight = (() => {
         vec3 result=mix(color,mist,1.-exp(-depth*strengths.y));
         return mix(result,sky,smoothstep(6400.,8550.,d));
       }
+      // Grade the existing display-like RGB contributions separately, before
+      // aerial perspective combines them and Phase 1 rolls off the result.
+      struct SplitGrade {
+        vec3 lowGain;
+        vec3 highGain;
+        vec2 range;
+        vec2 saturation;
+      };
+      struct DistrictGrade {
+        SplitGrade masonry;
+        SplitGrade ground;
+        SplitGrade air;
+        vec2 fadeDistance;
+      };
+      // Shadow and light RGB gains, input luma range, then saturation at
+      // each end. Keep the warmest highlights in the air above the dunes.
+      const DistrictGrade amberGrade=DistrictGrade(
+        SplitGrade(vec3(.92,.86,.81),vec3(1.08,1.12,1.15),vec2(.06,.42),vec2(.80,.42)),
+        SplitGrade(vec3(.92,.98,.82),vec3(1.15,1.31,1.19),vec2(.10,.58),vec2(.89,.83)),
+        SplitGrade(vec3(1.01,.91,.70),vec3(1.,1.11,.93),vec2(.43,1.),vec2(1.22,.82)),
+        vec2(210.,1260.)
+      );
+      vec3 splitGrade(vec3 rgb, SplitGrade grade, float fade, float weight){
+        float y=dot(rgb,vec3(.2126,.7152,.0722));
+        float t=smoothstep(grade.range.x,grade.range.y,y);
+        vec3 gain=mix(grade.lowGain,grade.highGain,t);
+        float chroma=mix(grade.saturation.x,grade.saturation.y,t);
+        vec3 adjusted=mix(vec3(y),rgb,chroma)*gain;
+        return mix(rgb,mix(adjusted,vec3(y),fade),weight);
+      }
+      vec3 amberSurface(vec3 rgb, SplitGrade grade, float distanceToEye){
+        vec2 range=amberGrade.fadeDistance;
+        float fade=smoothstep(range.x,range.y,distanceToEye);
+        return splitGrade(rgb,grade,fade,dust);
+      }
       vec3 amberSky(vec3 direction, float disk) {
         float high=smoothstep(-.06,.52,direction.y);
         vec3 samplePoint=stable(cameraPosition)+direction*1480.;
@@ -217,8 +252,9 @@ const Midnight = (() => {
         float ember=1.-smoothstep(.013,.029,angle);
         vec3 air=mix(vec3(.772,.463,.241),vec3(.292,.163,.109),high);
         float veil=.93+.16*shroud;
-        return air*veil+vec3(.51,.419,.318)*halo +
+        vec3 sky=air*veil+vec3(.51,.419,.318)*halo +
           vec3(.55,.49,.378)*ember*disk*(.38+.35*clouds);
+        return splitGrade(sky,amberGrade.air,0.,dust);
       }
 
       vec3 skyColor(vec3 direction) {
