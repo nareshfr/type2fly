@@ -286,7 +286,7 @@ function afterlightMaterials(T, weather) {
       float sand=clamp((normal.y-.56)*1.7+.35*sediment,0.,1.);
       float foot=1.-smoothstep(-163.,-83.,world.y+33.*warp.x);
       color=mix(color,vec3(.72,.504,.31)*(.49+.48*visibility),.56*max(sand,foot));
-      return amberSurface(color,amberGrade.masonry,length(world-cameraPosition));
+      return amberSurface(color,amberStone,length(world-cameraPosition));
     }
     vec3 reclaimedConcrete(vec3 n, vec3 eye, vec2 uv, float shade, float detail) {
       // One metre scale across neighbouring pours. The texture periods on
@@ -685,7 +685,7 @@ function afterlightMaterials(T, weather) {
         color=mix(color,vec3(.97,.727,.477),.135*scour);
         vec3 delta=ground-cameraPosition;
         float d=length(delta);
-        color=amberSurface(color,amberGrade.ground,d);
+        color=amberSurface(color,amberSand,d);
         color=aerial(color,delta/d,d);
         gl_FragColor=vec4(graded(color,gl_FragCoord.xy/viewport.xy),1.);
       }`
@@ -747,6 +747,7 @@ function afterlightMaterials(T, weather) {
         vec3 deep=mix(vec3(.019,.086,.088),vec3(.058,.167,.146),.5+swell.g);
         vec3 water=mix(deep,reflected*vec3(.84,.973,.944),.193+.68*fresnel);
         water=water*(.58+.42*shade)+glint*sunPatch(world)*vec3(.54,.45,.33)*shade;
+        water=splitGrade(water,reclaimedWater,0.,reclaimed*(1.-winter));
         water=mix(water,vec3(.76,.844,.82),clamp(foam,0.,.92));
         gl_FragColor=vec4(graded(aerial(water,ray,d),gl_FragCoord.xy/viewport.xy),1.);
       }

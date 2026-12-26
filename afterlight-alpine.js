@@ -342,6 +342,7 @@ function alpineTerrain(T,scene,weather,quality,seed){
         lake*=.8+.31*cloudCover;
         lake=mix(lake,powder,rime*.92);
         lake=mix(lake,water,lead)+.13*pow(4.*lead*(1.-lead),2.);
+        glacier=splitGrade(glacier,whiteoutIce,0.,exposed*winter);
         color=mix(color,mix(glacier,lake,ice),shelf);
         float driftCover=smoothstep(.06,.81,banked+drift*.2);
         color=mix(color,powder*(.83+.15*grit.g-.29*banked),driftCover);

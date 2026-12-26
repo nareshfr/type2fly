@@ -270,6 +270,7 @@ function reclaimedFoliage(T,weather,varyings,vertexShader){
         vec3 green=tint*leafTone*plant*(.43+.99*mask.r+.13*fleck)*(.51+.54*leaflet.y+.23*sun)*local;
         green+=vec3(.29,.236,.084)*mask.r*opening*(.41+.76*leaflet.y);
         green+=vec3(.083,.115,.044)*mask.r*shade*sun*local;
+        green=splitGrade(green,reclaimedLeaves,0.,reclaimed*(1.-winter));
         vec3 color=mix(wood,green,step(.25,plant))*(.52+.55*shade);
         gl_FragColor=vec4(graded(aerial(color,sight/d,d),gl_FragCoord.xy/viewport.xy),1.);
       }`

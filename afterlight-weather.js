@@ -28,7 +28,9 @@ const Midnight = (() => {
 
     const lamps = Array.from({ length: 3 }, () => new T.Vector3());
     const beam = new T.Vector3();
+    const grading = AfterlightGrading.create();
     const uniforms = {
+      ...grading.uniforms,
       falls: { value: new Float32Array(12*4) }, heights: { value:new Float32Array(12) },
       fallCount:{value:0},
       winter:{value:0}, frostFront:{value:-5000}, squall:{value:0}, highCloud:{value:0},
@@ -206,41 +208,7 @@ const Midnight = (() => {
         vec3 result=mix(color,mist,1.-exp(-depth*strengths.y));
         return mix(result,sky,smoothstep(6400.,8550.,d));
       }
-      // Grade the existing display-like RGB contributions separately, before
-      // aerial perspective combines them and Phase 1 rolls off the result.
-      struct SplitGrade {
-        vec3 lowGain;
-        vec3 highGain;
-        vec2 range;
-        vec2 saturation;
-      };
-      struct DistrictGrade {
-        SplitGrade masonry;
-        SplitGrade ground;
-        SplitGrade air;
-        vec2 fadeDistance;
-      };
-      // Shadow and light RGB gains, input luma range, then saturation at
-      // each end. Keep the warmest highlights in the air above the dunes.
-      const DistrictGrade amberGrade=DistrictGrade(
-        SplitGrade(vec3(.92,.86,.81),vec3(1.08,1.12,1.15),vec2(.06,.42),vec2(.80,.42)),
-        SplitGrade(vec3(.92,.98,.82),vec3(1.15,1.31,1.19),vec2(.10,.58),vec2(.89,.83)),
-        SplitGrade(vec3(1.01,.91,.70),vec3(1.,1.11,.93),vec2(.43,1.),vec2(1.22,.82)),
-        vec2(210.,1260.)
-      );
-      vec3 splitGrade(vec3 rgb, SplitGrade grade, float fade, float weight){
-        float y=dot(rgb,vec3(.2126,.7152,.0722));
-        float t=smoothstep(grade.range.x,grade.range.y,y);
-        vec3 gain=mix(grade.lowGain,grade.highGain,t);
-        float chroma=mix(grade.saturation.x,grade.saturation.y,t);
-        vec3 adjusted=mix(vec3(y),rgb,chroma)*gain;
-        return mix(rgb,mix(adjusted,vec3(y),fade),weight);
-      }
-      vec3 amberSurface(vec3 rgb, SplitGrade grade, float distanceToEye){
-        vec2 range=amberGrade.fadeDistance;
-        float fade=smoothstep(range.x,range.y,distanceToEye);
-        return splitGrade(rgb,grade,fade,dust);
-      }
+      ${AfterlightGrading.shader}
       vec3 amberSky(vec3 direction, float disk) {
         float high=smoothstep(-.06,.52,direction.y);
         vec3 samplePoint=stable(cameraPosition)+direction*1480.;
@@ -254,7 +222,7 @@ const Midnight = (() => {
         float veil=.93+.16*shroud;
         vec3 sky=air*veil+vec3(.51,.419,.318)*halo +
           vec3(.55,.49,.378)*ember*disk*(.38+.35*clouds);
-        return splitGrade(sky,amberGrade.air,0.,dust);
+        return splitGrade(sky,amberAir,0.,dust);
       }
 
       vec3 skyColor(vec3 direction) {
@@ -347,6 +315,7 @@ const Midnight = (() => {
       vec3 graded(vec3 color, vec2 uv) {
         vec2 p=uv-.5;
         float grainValue=texture2D(grain,gl_FragCoord.xy/256.).a-.5;
+        color=sceneGrade(color);
         color*=1.-(.32+.43*district)*dot(p,p);
         // Blend the two test scenes into the existing route climate.
         // Retain the established city and canal look at zero weight.
@@ -697,6 +666,7 @@ const Midnight = (() => {
 
     let builds = -1;
     function update(world, camera, seconds) {
+      grading.update(uniforms);
       if (world.builds !== builds) {
         shadow.needsUpdate = true;
         builds = world.builds;
