@@ -53,9 +53,34 @@ const Whiteout = {
       for(let j=0;j<3;j++)block('drum',x+j*9-9,y+h*.5+4,d,7,7,7,steel);
     }
     function ice(x,y,d,w,h){
-      for(let i=0;i<24;i++){
-        const drop=h*(.28+.72*r());
-        block('taper',x+(r()-.5)*w,y-drop/2,d+r()*6,2+r()*w*.17,drop,4+r()*5,0x85b4c5,0,Math.PI);
+      // The spillway freezes from the sides in. Keep a broken fringe
+      // in front of the dense central flow and a fan of ice at its foot.
+      const frost=AfterlightWorld.randomStream(seed^Math.floor(x*13),section);
+      const long=h>70;
+      const drop=long?Math.max(42,y+115):h;
+      const columns=long?17:9;
+      for(let i=0;i<columns;i++){
+        const t=(i+.5)/columns-.5;
+        const u=x+t*w;
+        const bulge=Math.cos(t*3.14);
+        const length=drop*(.12+.7*bulge+.36*frost());
+        const thick=3+bulge*w*.19*frost();
+        const width=w/columns*(1.4+frost());
+        const z=d-thick*.35;
+        block('frozen',u,y-length*.5,z,width,length,thick+4,0x8bbbd0,0,(frost()-.5)*.044);
+        const tip=length*(.19+.64*frost());
+        block('frozen',u,y-tip*.5,z-thick*.46,width*.48,tip,thick*.63,0xbddce9);
+        if(long){
+          const base=drop*(.37+.57*frost())*(.38+.62*bulge);
+          block('frozen',u+t*13,y-drop+base*.5-5,z-4-frost()*5,width*2.5,base,thick*2.7,0x739eb8,0,Math.PI+t*.28);
+        }
+      }
+      if(long){
+        for(let i=0;i<6;i++){
+          const u=x+(frost()-.5)*w*.54;
+          const width=6+frost()*10;
+          block('taper',u,y-drop*.5,d+3,width,drop,11,0x73a5c0);
+        }
       }
     }
     const edge=k=>k>0?envelope.right:-envelope.left;
@@ -104,6 +129,14 @@ const Whiteout = {
         box(i*52,top-12,182,27,12,22,steel);
         if(i%3===0)lamp(i*52,top-10,170,12,2);
         box(i*52,top-23,159,15,37,7,ash);
+        if(Math.abs(i)<10){
+          // Spillway inspection walk, recessed panels and drain slots.
+          box(i*52,top-16,149,31,3.6,18,steel);
+          box(i*52,top-14,148,32,1.4,19,pale);
+          fit(i*52,top-29,154,5,18,4,dark);
+          fit(i*52-5,top-29,154,1.3,24,5,steel);
+          if(i%4===0)lamp(i*52+7,top-17,139,2,1);
+        }
         if(i<13){
           box(i*52+26,top-35,204,31,44,8,dark);
           for(let j=0;j<4;j++)fit(i*52+26,top-21-j*9,199,31,2,5,steel);
@@ -135,6 +168,17 @@ const Whiteout = {
           block('drum',u,(h+top-51)/2,247,8,h-top-51,8,steel);
           box(u,h-57,246,11,5,26,rock);
         }
+        for(const j of [-1,1]){
+          const u=x+j*32;
+          box(u,top+10,167,12,30,54,ash);
+          box(u,top+26,167,15,3,58,pale);
+          for(let row=0;row<6;row++)fit(u,top+row*3,139,10,1,2,dark);
+          box(u,h-34,162,13,5,24,steel);
+          block('drum',u,h-35-(h-top-64)/2,159,4,h-top-64,4,ash);
+        }
+        box(x,top+6,164,53,14,28,steel);
+        for(let j=-4;j<=4;j++)fit(x+j*6,top+6,147,2,13,6,ash);
+        box(x,top+14,159,58,3,25,pale);
         box(x,top-8,172,71,18,58,rock);
         box(x,top-6,142,49,10,5,dark);
         ice(x,top-6,139,47,115);
@@ -177,7 +221,19 @@ const Whiteout = {
       box(x+s*(78+i*21),y+15,205,16,36,37,dark);
       for(let j=0;j<8;j++)fit(x+s*(78+i*21),y+j*3,186,16,1.3,3,rock);
     }
-    ice(x+s*47,y,184,42,85);
+    // A discharge duct crosses the apron and freezes on the face.
+    box(x+s*47,y-4,189,51,12,24,ash);
+    box(x+s*47,y-4,176,42,7,5,dark);
+    ice(x+s*47,y-4,174,42,85);
+    for(let i=0;i<4;i++){
+      const at=x+s*(90+i*38);
+      box(at,y-42,191,30,80,18,rock);
+      box(at,y-14,179,21,14,8,dark);
+      for(let j=0;j<4;j++)fit(at,y-9-j*3,174,20,1.4,3,steel);
+      fit(at,y-22,173,24,1.6,7,pale);
+    }
+    box(x+s*147,y-28,174,151,4,18,steel);
+    rail(x+s*147,y-26,165,151);
     array(x+s*83,y+40,263,69);
     array(x+s*184,y+73,268,103);
     if(site==='collector'){
@@ -211,6 +267,6 @@ const Whiteout = {
       box(x-s*17,y-10,183,30,6,56,pale);
       for(let j=0;j<12;j++)fit(x-s*17,y-11+j,165+j*2,23,1.35,2.2,rock);
     }
-    return [2,210,x,0];
+    return [2,210,x,y];
   }
 };

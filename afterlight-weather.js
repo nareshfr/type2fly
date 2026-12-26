@@ -31,7 +31,7 @@ const Midnight = (() => {
     const uniforms = {
       falls: { value: new Float32Array(12*4) }, heights: { value:new Float32Array(12) },
       fallCount:{value:0},
-      winter:{value:0}, frostFront:{value:-5000}, squall:{value:0},
+      winter:{value:0}, frostFront:{value:-5000}, squall:{value:0}, highCloud:{value:0},
       reclaimed: { value: 0 }, reclaimFront: { value: -5000 },
       velocity: { value: 0 },
       shipPosition: { value: new T.Vector3() },
@@ -64,7 +64,7 @@ const Midnight = (() => {
       uniform vec3 pools[3], viewport, beam, apron, strengths;
       uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
       uniform float velocity, spans[2];
-      uniform float reclaimed, reclaimFront, winter, frostFront, squall;
+      uniform float reclaimed, reclaimFront, winter, frostFront, squall, highCloud;
       uniform vec4 falls[12];
       uniform float heights[12];
       uniform int fallCount;
@@ -161,7 +161,8 @@ const Midnight = (() => {
         float density=cloud(p);
         float opening=exp(-3.3*length(ray.xy-vec2(-.31,.21)));
         vec3 grey=mix(vec3(.745,.817,.884),vec3(.397,.529,.665),smoothstep(.01,.52,ray.y));
-        return grey+(density-.44)*.38+opening*vec3(.34,.31,.27)+squall*.09;
+        vec3 sky=grey+(density-.44)*.44+opening*vec3(.34,.31,.27)+squall*.09;
+        return mix(sky,vec3(.441,.584,.735)+opening*vec3(.94,.756,.473)+.29*density,highCloud);
       }
       vec3 alpineAir(vec3 color,vec3 ray,float d){
         vec3 p=stable(cameraPosition)+ray*d;
@@ -170,23 +171,35 @@ const Midnight = (() => {
         float layer=33.+(drift-.5)*623.+(vapor-.5)*194.;
         float bank=exp(-abs(p.y-layer)*.012);
         float low=1.-smoothstep(-120.,235.,p.y);
-        float veil=smoothstep(180.,840.,d)*bank*(.21+1.54*drift);
-        float depth=d*(.00032+.00037*low+.00012*vapor+.00137*squall)+veil;
-        depth+=smoothstep(120.,820.,d)*low*max(0.,.66-drift)*1.9;
+        float veil=smoothstep(345.,1140.,d)*bank*(.09+.79*drift);
+        float depth=d*(.000226+.000236*low+.000117*vapor+.00145*squall)+veil;
+        depth*=.53+.47*smoothstep(120.,750.,d);
+        depth*=1.-.32*highCloud;
+        depth+=smoothstep(340.,1060.,d)*low*max(0.,.61-drift)*1.36;
         // Low cloud fills hollows below the flight line. A broken
         // second deck crosses the higher faces without hiding the peaks.
         float deck=330.+(drift-.5)*740.+(vapor-.5)*192.;
         float bank2=exp(-abs(p.y-deck)*.010);
         depth+=smoothstep(350.,1450.,d)*bank2*(.21+1.7*drift);
-        float inversion=smoothstep(.44,.95,sin(stable(cameraPosition).z*.00102265386-.58));
+        float inversion=highCloud;
         float wisp=textureLod(grain,vec2(p.x+clock*13.,p.z)/30720.,.21).b;
         float roll=drift*.38+vapor*.31+.31*wisp;
-        float floorCloud=(1.-smoothstep(-98.,38.,p.y+268.*(roll-.5)))*smoothstep(.28,.58,roll);
-        depth+=inversion*floorCloud*2.29*smoothstep(85.,400.,d);
+        float floorCloud=1.-smoothstep(-82.,56.,p.y+289.*(.5-roll));
+        float billow=textureLod(grain,vec2(p.x-clock*5.,p.z)/3840.+.025*vec2(vapor,drift),.7).g;
+        floorCloud*=smoothstep(.19,.61,roll+.12*billow);
+        // Integrate an intermediate cloud layer along the sightline so
+        // the far wall is obscured even when its surface clears the mist.
+        vec3 mid=stable(cameraPosition)+ray*d*.58;
+        float humidity=cloud(mid);
+        float pathFog=exp(-abs(mid.y-41.-(humidity-.5)*570.)*.009);
+        depth+=smoothstep(530.,1930.,d)*pathFog*(.1+.57*humidity)*(1.-highCloud);
+        depth+=inversion*floorCloud*3.34*smoothstep(130.,610.,d);
         vec3 sky=polarSky(ray);
-        vec3 mist=mix(vec3(.344,.47,.602)+.157*vapor,sky,smoothstep(250.,4300.,d));
+        vec3 mist=mix(vec3(.412,.507,.598)+.139*vapor,sky,smoothstep(250.,4300.,d));
         mist+=vec3(.097,.096,.086)*bank+.078*bank2;
-        mist=mix(mist,vec3(.635,.705,.785)+.45*(roll-.5),inversion*floorCloud);
+        mist=mix(mist,vec3(.798,.824,.871)+.65*(roll-.5)+.14*(humidity-.5)+.094*(billow-.5),inversion*floorCloud);
+        float beam=exp(-abs(ray.x-.46*ray.y+.38)*5.6)*highCloud;
+        mist+=vec3(.22,.16,.086)*beam*smoothstep(.26,.71,humidity);
         vec3 result=mix(color,mist,1.-exp(-depth*strengths.y));
         return mix(result,sky,smoothstep(6400.,8550.,d));
       }
@@ -502,12 +515,14 @@ const Midnight = (() => {
         float depth=-p.z/span.z;
         float fade=smoothstep(.05,.21,depth)*(1.-smoothstep(.73,.99,depth));
         fade*=1.-smoothstep(.39,.5,max(abs(p.x/span.x),abs(p.y/span.y)));
-        p.x+=sin(clock*.45+depth*2.)*(1.+5.*squall);
+        float eddy=sin(clock*.45+depth*2.+.06*p.y);
+        p.x+=eddy*(1.+5.*squall)+squall*4.*sin(clock+seed*19.);
+        p.y+=.65*squall*sin(.2*p.x+clock*.79);
         vec4 eye=viewMatrix*vec4(cameraPosition+p,1.);
         float size=max(.021+seed*.112,-eye.z*(2.4+3.*seed)/(projectionMatrix[1][1]*viewport.y));
         eye.xy+=size*vec2(corner.x*(1.+squall)+corner.y*.52,corner.y);
         flake=2.*corner;
-        opacity=fade*winter*(.19+.58*squall)*(.43+seed*.57);
+        opacity=fade*winter*(.14+.65*squall)*(1.-.71*highCloud)*(.43+seed*.57);
         gl_Position=projectionMatrix*eye;
       }`,`
       varying vec2 flake;

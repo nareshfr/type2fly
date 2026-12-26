@@ -125,6 +125,8 @@ function afterlightShapes(T) {
     box: cube, light: cube, fitting: cube,
     relay: loft([[0,.86],[.5,.66],[.69,.46],[.78,.46],[.84,.69],[.98,.82],[1,.9]],false,true),
     sand, flood: new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    frozen: loft([[0,.05],[.13,.24,.31,.025],[.26,.45,.5,-.02],[.59,.61,.53],
+      [.76,.8,.76,-.04],[.89,.72,.89],[1,1]],false,true),
     taper: loft([[0, 1], [1, .72]]),
     pyramid: loft([[0, 1], [1, .38]]),
     flare: loft([[0, .46], [1, 1]]),
@@ -352,18 +354,35 @@ function afterlightMaterials(T, weather) {
         float thaw=texture2D(grain,p/vec2(270.,5700.)).r;
         float lip=exp(-abs(extent.y*.5-panel.y)*.33);
         float salt=texture2D(grain,p/1700.).b;
-        float snow=smoothstep(.54,.84,n.y+.36*lip+salt*.33+.21*thaw-.075*n.x);
-        float seam=min(abs(fract(p.x/8.)-.5),abs(fract(p.y/6.)-.5));
-        float joint=(1.-smoothstep(.002,.031,seam))*detail;
-        vec3 shade=vec3(.57,.69,.81)+vec3(.59,.54,.51)*max(0.,dot(n,normalize(vec3(-.76,.8,.39))));
-        float weathered=.68+.28*salt+.24*grainy.g-.25*thaw-.21*joint;
-        vec3 slab=tint*weathered*shade+.14*lip*thaw;
+        vec3 chip=texture2D(grain,p/69.).rgb;
+        vec3 run=texture2D(grain,p/vec2(103.,3010.)+.002*grainy.rg).rgb;
+        float snow=smoothstep(.53,.88,n.y+.49*lip+salt*.29+.19*thaw-.085*n.x+.14*(chip.r-.5));
+        vec2 seam=abs(fract(p/vec2(9.,6.))-.5)*vec2(9.,6.);
+        float joint=(1.-smoothstep(.01,.128,min(seam.x,seam.y)+.13*(chip.g-.5)))*detail;
+        float fracture=(1.-smoothstep(.0,.021,abs(salt+.09*chip.b-.55)))*smoothstep(.48,.75,grainy.r);
+        float damp=smoothstep(.43,.81,thaw*.36+run.g*.29+grainy.r*.23+salt*.12+.12*lip);
+        float corrosion=smoothstep(.67,.85,run.b*.58+salt*.31+.22*joint+.21*lip);
+        float roughness=clamp(.85-.23*damp-.21*metal+.15*chip.b,.17,.97);
+        vec3 normal=normalize(n+detail*(.14*(chip-.5)+.07*(grainy-.5)));
+        float sun=max(0.,dot(normal,normalize(vec3(-.76,.8,.39))));
+        vec3 shade=vec3(.53,.63,.72)+vec3(.62,.557,.47)*sun;
+        float weathered=.78+.29*salt+.18*grainy.g-.29*damp-.31*joint-.33*fracture*detail;
+        vec3 slab=tint*weathered*shade+.12*lip*thaw;
+        slab=mix(slab,vec3(.292,.147,.072),.57*corrosion);
+        slab+=.083*(1.-roughness)*pow(1.-min(1.,abs(dot(normal,eye))),3.);
+        slab+=.16*smoothstep(.62,.91,run.r)*thaw*lip;
         if(tint.b>tint.r+.14){
-          float rill=texture2D(grain,p/vec2(120.,4700.)).b;
-          slab=mix(vec3(.183,.34,.45),vec3(.711,.817,.854),.31*thaw+.61*rill+.12*grainy.r);
+          // Dense blue core and chalky mineral streaks under the spillway.
+          vec2 flowUV=vec2(world.x+.16*world.z,world.y);
+          float rill=texture2D(grain,flowUV/vec2(176.,3380.)+.003*grainy.rg).b;
+          float rim=pow(1.-min(1.,abs(dot(normal,eye))),2.);
+          float vein=smoothstep(.46,.81,.53*rill+.31*run.r+.23*grainy.g);
+          slab=mix(vec3(.073,.214,.299),vec3(.62,.817,.869),.27*sun+.36*rill+.22*thaw+.11*chip.r);
+          slab+=.24*rim+.31*vein+.12*max(0.,normal.y);
+          slab*=.82+.28*run.b;
         }
-        slab=mix(slab,vec3(.76,.84,.89)*(.91+.13*grainy.r),snow);
-        slab*=.61+.39*visibility;
+        slab=mix(slab,vec3(.782,.864,.92)*(.87+.15*grainy.r+.12*sun),snow);
+        slab*=(.53+.47*visibility)*(.74+.26*smoothstep(-.86,.18,n.y));
         if(frost>=1.)return slab;
         return mix(reclaimedConcrete(n,eye,uv,visibility,detail),slab,frost);
       }

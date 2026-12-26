@@ -197,7 +197,9 @@
     air.winter.value=cold;
     air.frostFront.value=locked?.whiteout?5000:polar?T.MathUtils.clamp(world.distance-world.offset-front,-5000,5000):-5000;
     air.squall.value=T.MathUtils.smoothstep(Math.sin((world.distance-front)*.0021-1.6)+.23*Math.cos(elapsed*.13),.32,1.2);
-    terrain?.(world,cold>0);
+    const reservoir=terrain?.(world,cold>0);
+    const opening=.5+.5*Math.sin((world.distance-front)*.00089+2.36+.32*Math.sin(world.distance*.00032));
+    air.highCloud.value=cold*(1.-air.squall.value)*T.MathUtils.smoothstep(opening,.6,.95);
     const far=cold>0?9100:horizon+50;
     if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     const here = world.point(0), gaze = world.point(100);
@@ -239,7 +241,7 @@
     air.dust.value *= 1-air.reclaimed.value;
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
-    if(cold<1)mirror(camera);
+    if(cold<1 || reservoir)mirror(camera,cold===1 ? -111 : -59);
     else air.mirrorStrength.value=0;
     mirrorCalls=air.mirrorStrength.value?renderer.info.render.calls:0;
     mirrorTriangles=air.mirrorStrength.value?renderer.info.render.triangles:0;

@@ -104,23 +104,37 @@ function reclaimedMirror(T,renderer,scene,weather,quality){
   uniforms.mirrorStrength={value:0};
   const clear=new T.Color();
   const proxy=new T.ShaderMaterial({
+    uniforms:{...uniforms,datum:{value:-59}},
     vertexShader:`
       varying vec3 point,albedo;
+      #ifndef USE_INSTANCING
+        ${alpineHeightField}
+      #endif
       void main(){
+        #ifdef USE_INSTANCING
         vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);
         point=p.xyz;
         albedo=pow(instanceColor,vec3(.45))*(.53+.31*max(0.,normal.z));
+        #else
+        vec4 p=modelMatrix*vec4(position,1.);
+        float ice,cleft;
+        p.y=height(vec2(p.x,p.z-alpineOrigin),cameraPosition.z-p.z,ice,cleft);
+        point=p.xyz;
+        albedo=mix(vec3(.14,.19,.25),vec3(.62,.68,.74),smoothstep(0.,850.,p.y));
+        #endif
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`
+      uniform float datum;
       varying vec3 point,albedo;
       void main(){
-        if(point.y < -59.)discard;
-        float haze=smoothstep(110.,860.,length(point-cameraPosition));
+        if(point.y < datum)discard;
+        float haze=smoothstep(110.,datum< -100.?2900.:860.,length(point-cameraPosition));
         gl_FragColor=vec4(mix(albedo,vec3(.59,.68,.73),haze),1.);
       }`
   });
-  return camera=>{
+  return (camera,datum=-59)=>{
+    proxy.uniforms.datum.value=datum;
     const strength=quality==='low'?0:uniforms.reclaimed.value;
     uniforms.mirrorStrength.value=strength;
     if(!strength)return;
@@ -137,9 +151,9 @@ function reclaimedMirror(T,renderer,scene,weather,quality){
     }
     eye.copy(camera);
     eye.layers.set(1);
-    eye.far=920;
+    eye.far=datum< -100.?3400:920;
     eye.updateProjectionMatrix();
-    eye.position.y=-118-camera.position.y;
+    eye.position.y=2*datum-camera.position.y;
     camera.getWorldDirection(direction);
     direction.y*=-1;
     eye.lookAt(direction.add(eye.position));

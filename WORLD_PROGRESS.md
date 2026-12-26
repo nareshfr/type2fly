@@ -2,7 +2,7 @@
 
 **Objective** — An endless typing-powered flight through a deserted futuristic world alongside the original aviation game. The creative reference is [futuristic world version.md](futuristic%20world%20version.md). See [WORLD_DESIGN.md](WORLD_DESIGN.md) for the reference inventory and technical plan.
 
-**Current priority** — The [playable plan](FUTURISTIC_PLAYABLE_PLAN.md) and [integrated rendering brief](FUTURISTIC_RENDERING_PLAN.md) guide development. Develop integrated playable versions on `futuristic-playable`. The user accepted `73ca83b` as the foundation. The user approved the Reclaimed architecture at `f71895c` as a foundation. The user considers the four earlier districts satisfactory as foundations. [Whiteout](#whiteout) is implemented and browser-tested, pending visual approval. Reserve final realism and grading work for a shared pass across districts. The following table is historical. Keep the environmental phase sequence paused.
+**Current priority** — The [playable plan](FUTURISTIC_PLAYABLE_PLAN.md) and [integrated rendering brief](FUTURISTIC_RENDERING_PLAN.md) guide development. Develop integrated playable versions on `futuristic-playable`. The user accepted `73ca83b` as the foundation. The user approved the Reclaimed architecture at `f71895c` as a foundation. The user considers the four earlier districts satisfactory as foundations. The user accepted the overall [Whiteout](#whiteout) direction at `0b3d6ff`. Its [geological refinement](#whiteout-geological-refinement) is ready for visual review. Reserve final realism and grading work for a shared pass across districts. The following table is historical. Keep the environmental phase sequence paused.
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
@@ -284,3 +284,25 @@ Clicked all three links in the running app and visually checked the opening view
 - Separate six-minute simulated chase at 640 × 360 High (100 ms steps, 1,800 correct keys) covered 44.70–62.28 km. All 18 samples held 10 structural sections, 38 geometries, 11 textures and 25 shader programs. These are renderer counters, not heap or VRAM bytes. At 400 × 225, 16 section boundaries sampled ±1 mm through 480 km had a worst mean maximum-channel delta of 0.086/255. Returning to 46.5 km reproduced the exact starting frame.
 
 **Limits and next review** — Distant relief increases with view distance to frame the route, so peak shapes evolve on approach. Terrain is art-directed and periodic at 245.76 km, without physical erosion or a geospatial height map. Close glacier folds can look faceted, ice uses approximate sky reflections, and the four infrastructure families recur. The canal-to-ice edge is still distinct. Review those details, plant cover at the last ring and performance on lower-power devices during the unified pass. Lateral controls and boundary mechanics remain deferred.
+
+## Whiteout geological refinement
+
+**Status** — Implemented and browser tested on `futuristic-playable`. Awaiting user review. This is the last individual district pass before unified polish. Retained the original skyline, route, 10 wilderness sections per 14 and all four installation families. The user prioritizes 70–80% natural scenery by visual impression. No gameplay, camera or UI changes.
+
+**Review** — [Ten matched comparisons](docs/validation/whiteout/geology/index.html) and [direct preview](afterlight.html?test-district=whiteout). Chrome, High, 1280 × 720, seed 658, route seeks and weather clock fixed at 8 seconds. The gallery pairs the actual `0b3d6ff` build with the revised version. Flight views use automated typing. Compared against the hillside laboratory, glacier, concrete and dam references from the original Whiteout brief. Early iterations obscured the spillways and rounded the ice into parallel bands. Shifted the cloud break into open terrain, varied cross cuts and reduced crack contrast.
+
+- `afterlight-alpine.js` bakes a reusable 256² runoff and slope relaxation map on first alpine use. Shared height sampling shapes glacier cuts, avalanche gullies, cornices, reservoir and benches. Rock, powder, compacted ice and water use triplanar relief, slope, curvature, shelter, exposure and animated rough water. Wind lifts wisps off exposed ridges. No external assets.
+- `afterlight-whiteout.js`, `afterlight-architecture.js` and `afterlight-city.js` add inspection walks, intake grilles, weathering, vents, frozen gates, tapered ice and basal deposits. `afterlight-weather.js` and `afterlight.js` blend squalls, calmer conditions and breaks above valley cloud. `afterlight-water.js` shares the existing reflection pass and adds a coarse mountain mesh near dams. Low uses an environment approximation. `afterlight.html` refreshes script versions. `tests/test-afterlight.cjs` includes Whiteout batches in peak usage counts.
+
+**Measured performance** — Headless Chrome on Apple M5 via ANGLE Metal, DPR 1, 1280 × 720 High, automated chase after a two-second warm-up, four five-second windows per route and build. Draw calls are point samples including reflections.
+
+| Route start | Before → after intervals over ~20 s | Median | Window p95 | Draw calls before → after |
+| --- | --- | --- | --- | --- |
+| Station 46.16 km | 1,201 → 1,200 | 16.7 ms both | 16.7–16.8 ms both | 35–40 → 37–43 |
+| Reservoir 48.70 km | 1,201 → 1,201 | 16.7 ms both | 16.7–16.8 ms both | 36–42 → 43–53 |
+
+One 33.4 ms interval in the updated station run. No other intervals over 25 ms. Frame delivery on one device excludes cold startup and does not establish GPU headroom.
+
+**Checks** — Syntax and all four Node suites passed, including clearance and capacity across 200 seeds. Chrome passed gallery loading, locked Whiteout startup, Home, typing, correction, pause, restart, failure report, Midnight playback and original Flight input. Checked Low and High with 658 and Medium with 284. Six simulated minutes at 640 × 360 High, 100 ms steps and 1,800 correct keys covered 44.70–62.28 km. Ten structural slots and 12 textures throughout. First reservoir use took geometries from 40 to 41 and programs from 26 to 27, stable thereafter. Renderer counts only. Fixed a wrap in the sheared fracture coordinates. Across 16 joins through 480 km the worst mean maximum-channel difference at ±1 mm was 0.145/255 at 400 × 225. Return to the start matched exactly. Four earlier chase frames at 0, 9.9, 15.1 and 34.6 km matched the baseline JPEGs byte for byte.
+
+**Limitations** — Relief is locally eroded and tiled. Distant relief still evolves on approach. Some close ice cuts look faceted and frozen outlets retain similar profiles. Cloud depth and ice transmission are approximations. The reservoir reflection omits fine fixtures and only models broad mountain forms. Review those details and cold startup on slower hardware in the unified pass.

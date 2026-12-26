@@ -278,6 +278,7 @@ for (const preview of Object.values(previews)) {
           assert.ok(x+dx<left-30 || x-dx>right+30 || y+dy<low-30 || y-dy>high+30,
             'Whiteout clearance '+JSON.stringify({site,id,seed,kind,x,y,d,w,h,l}));
           counts[kind]=(counts[kind]||0)+1;
+          maxima[kind]=Math.max(maxima[kind],counts[kind]);
           assert.ok(counts[kind]<=capacity[kind],site+' capacity '+kind);
           blocks.push([kind,x,y,d,w,h,l,color,yaw,tilt]);
         });

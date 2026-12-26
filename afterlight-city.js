@@ -2,7 +2,7 @@
 
 // Shared by the renderer and the offline clearance / capacity checks.
 const cityCapacity = {
-  fitting: 448, relay: 1, box: 800, taper: 128, pyramid: 32, flare: 32, fin: 64,
+  frozen: 144, fitting: 448, relay: 1, box: 800, taper: 128, pyramid: 32, flare: 32, fin: 64,
   citadel: 24, shaft: 40, stack: 12, drum: 144, pipe: 32, light: 320, ring: 2, sand: 1, mask: 1, breach: 48,
   elder: 4, banyan: 4, wallRoot: 8, tree: 64, sapling: 56, snag: 32, vine: 104, scrub: 480, flood: 1, cascade: 4
 };
