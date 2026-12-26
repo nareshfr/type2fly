@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amber Wasteland · Afterlight field notes</title>
+<style>
+  :root{color-scheme:dark;background:#191411;color:#eee4d9;font:16px/1.5 system-ui,sans-serif;accent-color:#ffbc78}
+  body{max-width:1200px;margin:auto;padding:3vw}
+  header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:1em}
+  h1{font:normal clamp(2rem,5vw,4rem)/1.12 Georgia,serif;margin:.2em auto .2em 0}
+  h2{font:normal 1.65rem Georgia,serif;margin:1.5em 0 .6em}
+  p,figcaption{color:#c9baac;max-width:78ch}
+  a{color:#ffbf85}
+  nav{gap:.4rem;margin:1.4em 0 .75em}
+  button{border:1px solid #675244;background:none;padding:.65em 1em;color:inherit;cursor:pointer;font:inherit}
+  button[aria-pressed=true]{background:#ffbf85;color:#181410}
+  img{display:block;width:100%}
+  #pair{position:relative;--edge:40%;overflow:hidden}
+  #old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--edge)) 0 0)}
+  #pair:after{content:"";position:absolute;top:0;bottom:0;left:var(--edge);border-left:1px solid white}
+  label{display:flex;gap:1em;align-items:center;padding:.6em 0}
+  input{flex:1;min-width:4em}
+  section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:1.4em}
+  figure{margin:0}figcaption{padding-top:.5em}
+  footer{margin:2em 0}
+</style>
+<header><h1>Amber Wasteland</h1><a href="../../../afterlight.html?test-district=amber&amp;speed=100">Fly the ambient route</a></header>
+<p>Afterlight · Seed 658 · Chrome at 1280 × 720, high quality. Drag the divider to compare the previous build (0f22ba6) on the left with the refined landscape on the right.</p>
+<nav aria-label="Choose a view">
+  <button data-distance="15040" aria-pressed="true">Carved face · 15.04 km</button>
+  <button data-distance="13300" aria-pressed="false">Archive · 13.30 km</button>
+  <button data-distance="13860" aria-pressed="false">Causeway · 13.86 km</button>
+  <button data-distance="15700" aria-pressed="false">Windbreak · 15.70 km</button>
+</nav>
+<div id="pair">
+  <img id="current" src="after-15040.jpg" alt="Refined landscape">
+  <img id="old" src="before-15040.jpg" alt="Previous landscape">
+</div>
+<label>Before<input type="range" min="0" max="100" value="40" aria-label="Percentage of previous frame shown">After</label>
+<p>The first three pairs use the regular chase camera. The windbreak uses ambient mode. Matching debug seeks hold the weather at eight seconds, with a correct keystroke every 150 ms during stepped flight. The odometer can trail a seek by one frame.</p>
+<h2>Across the 13.44 km boundary</h2>
+<section>
+  <figure><img src="chase-13435.jpg" alt="Approaching the archive"><figcaption>Five metres before recycling</figcaption></figure>
+  <figure><img src="chase-13445.jpg" alt="Passing the rampart"><figcaption>Five metres after recycling</figcaption></figure>
+</section>
+<h2>From the broken wall to the solar calendar</h2>
+<section>
+  <figure><img src="ambient-13300.jpg" alt="Exposed galleries"><figcaption>13.30 km · Ambient</figcaption></figure>
+  <figure><img src="ambient-15040.jpg" alt="Buried stone portrait"><figcaption>15.04 km · Ambient</figcaption></figure>
+  <figure><img src="chase-17350.jpg" alt="Open dunes"><figcaption>17.35 km · Chase</figcaption></figure>
+  <figure><img src="causeway-detail.jpg" alt="Fractured concrete and exposed girders at a broken bridge"><figcaption>13.86 km · Causeway detail after the developer preview pass</figcaption></figure>
+  <figure><img src="ambient-18780.jpg" alt="Broken calendar"><figcaption>18.78 km · Ambient</figcaption></figure>
+  <figure><img src="chase-25010.jpg" alt="A fallen effigy"><figcaption>25.01 km · Chase</figcaption></figure>
+</section>
+<footer><a href="timings.csv">Frame timings</a><a href="../../../afterlight.html?mode=play">Play Afterlight</a></footer>
+<script>
+  const slider=document.querySelector('input');
+  slider.oninput=()=>document.querySelector('#pair').style.setProperty('--edge',slider.value+'%');
+  const buttons=document.querySelectorAll('button');
+  for(const b of buttons)b.onclick=()=>{
+    for(const other of buttons)other.setAttribute('aria-pressed',String(b===other));
+    const d=b.dataset.distance;
+    document.querySelector('#old').src='before-'+d+'.jpg';
+    document.querySelector('#current').src=(d==='15700'?'ambient-':'after-')+d+'.jpg';
+  };
+</script>
+</html>

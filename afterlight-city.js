@@ -2,13 +2,14 @@
 
 // Shared by the renderer and the offline clearance / capacity checks.
 const cityCapacity = {
-  fitting: 256, relay: 1, box: 800, taper: 128, pyramid: 32, flare: 32, fin: 64,
-  citadel: 24, shaft: 40, stack: 12, drum: 144, pipe: 32, light: 320, ring: 2, sand: 1
+  frozen: 144, fitting: 448, relay: 1, box: 800, taper: 128, pyramid: 32, flare: 32, fin: 64,
+  citadel: 24, shaft: 40, stack: 12, drum: 144, pipe: 32, light: 320, ring: 2, sand: 1, mask: 1, breach: 48,
+  elder: 4, banyan: 4, wallRoot: 8, tree: 64, sapling: 56, snag: 32, vine: 104, scrub: 480, flood: 1, cascade: 4
 };
 
 // X points across the route, d increases along it. Yaw turns a span in
 // plan and tilt inclines a beam in the span's vertical plane.
-function buildAfterlightCity(path, random, block, lamp, section, effect = () => {}, display = () => {}, district = null, expansion = null, desert = null) {
+function buildAfterlightCity(path, random, block, lamp, section, effect = () => {}, display = () => {}, district = null, expansion = null, desert = null, reclaimed = null) {
   const base = -460, length = AfterlightWorld.length;
   const steel = 0x1d2830, rim = 0x586772, iron = 0x38434a, recess = 0x101921;
   const stone = [0x394852, 0x303b44, 0x48545c, 0x263642, 0x3b4952, 0x504e4a];
@@ -420,6 +421,11 @@ function buildAfterlightCity(path, random, block, lamp, section, effect = () => 
         mass('taper', far+side*43, base, peak*.61, d-10, 60, 54, steel);
       }
     }
+  }
+
+  if (reclaimed && section >= ReclaimedDistrict.firstSection) {
+    reclaimed({ section, path, block, mass, box, range, pick });
+    return;
   }
 
   if (desert && section >= AmberExpanse.firstSection) {

@@ -17,6 +17,7 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     orrery: [.40, .83, .91, 186]
   };
 
+  const pendingArt = [];
   function plate(name, width, height, layout) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -40,8 +41,15 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     paint();
     if (name) {
       const art = new Image();
-      art.onload = () => { paint(art); onReady(); };
-      art.src = afterlightCampaigns[name] || projectionPlates[name] || holographicCampaigns[name];
+      pendingArt.push(new Promise(resolve => {
+        art.onload = () => {
+          paint(art);
+          resolve();
+          onReady();
+        };
+        art.onerror = () => resolve();
+        art.src = afterlightCampaigns[name] || projectionPlates[name] || holographicCampaigns[name];
+      }));
     }
     return tex;
   }
@@ -119,6 +127,22 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     ctx.beginPath();
     ctx.arc(462,192,122,0,Math.PI*2);
     ctx.fillStyle='#110d1b';
+    ctx.fill();
+    // Lunar survey ticks and an orbit crossing the eclipse silhouette.
+    ctx.strokeStyle='rgba(255,207,172,.66)';
+    for(let i=0;i<72;i++){
+      const a=i*Math.PI/36, r=i%6===0?163:153;
+      ctx.beginPath();
+      ctx.moveTo(469+148*Math.cos(a),196+148*Math.sin(a));
+      ctx.lineTo(469+r*Math.cos(a),196+r*Math.sin(a));
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(466,192,253,46,-.36,0,Math.PI*2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(229,283,8,0,Math.PI*2);
+    ctx.fillStyle='#fff1ce';
     ctx.fill();
     copy(ctx,'UMBRA',704,208,'110px Georgia','#ffe7c9','21px');
     copy(ctx,'S L E E P    A R C H I V E',724,269,'26px monospace','#ffaf8b','4px');
@@ -332,5 +356,5 @@ function afterlightInstallations(T, weather, onReady, holographic) {
     signCount.value = count;
   }
 
-  return { allocate, reset, place, update };
+  return { allocate, reset, place, update, ready: Promise.all(pendingArt) };
 }

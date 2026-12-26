@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Afterlight · Type2Fly</title>
-<link rel="stylesheet" href="experiences.css">
+<link rel="stylesheet" href="experiences.css?v=reclaimed">
 <script src="experience-names.js" defer></script>
 <script src="assets/three.js" defer></script>
-<script src="afterlight-world.js" defer></script>
+<script src="afterlight-world.js?v=canal" defer></script>
 <script src="afterlight-infrastructure.js" defer></script>
-<script src="afterlight-city.js" defer></script>
-<script src="afterlight-architecture.js" defer></script>
-<script src="afterlight-weather.js" defer></script>
+<script src="afterlight-city.js?v=ice" defer></script>
+<script src="afterlight-water.js?v=unified" defer></script>
+<script src="afterlight-grove.js?v=colour2" defer></script>
+<script src="afterlight-architecture.js?v=colour2" defer></script>
+<script src="afterlight-whiteout.js?v=ice" defer></script>
+<script src="afterlight-alpine.js?v=colour2" defer></script>
+<script src="afterlight-grading.js?v=colour2" defer></script>
+<script src="afterlight-weather.js?v=colour2" defer></script>
 <script src="assets/afterlight-campaigns.js" defer></script>
 <script src="afterlight-district.js" defer></script>
 <script src="afterlight-expansion.js" defer></script>
-<script src="afterlight-amber.js" defer></script>
+<script src="afterlight-amber.js?v=unified" defer></script>
+<script src="afterlight-reclaimed.js?v=unified" defer></script>
 <script src="assets/afterlight-projections.js" defer></script>
 <script src="assets/afterlight-expansion-art.js" defer></script>
 <script src="afterlight-projections.js" defer></script>
-<script src="afterlight-installations.js" defer></script>
+<script src="afterlight-installations.js?v=reclaimed" defer></script>
 <script src="afterlight-vehicle.js" defer></script>
-<script src="afterlight-play.js" defer></script>
-<script src="afterlight.js" defer></script>
+<script src="afterlight-play.js?v=reclaimed" defer></script>
+<script src="afterlight-preview.js?v=ice" defer></script>
+<script src="afterlight.js?v=unified" defer></script>
 </head>
 <body class="preview" data-afterlight-page>
 <main class="scene" aria-label="Afterlight environment preview">
@@ -39,6 +46,10 @@
   <button id="pilot-action" type="button">Start run</button>
   <button id="pilot-restart" type="button">Restart</button>
   <a href="afterlight.html">Ambient preview</a>
+  <section id="district-testing" aria-labelledby="district-testing-title" hidden>
+    <h2 id="district-testing-title">District Testing</h2>
+    <nav aria-label="District Testing"></nav>
+  </section>
 </section>
 <section class="pilot-hud" id="pilot-hud" hidden aria-label="Drive instruments">
   <label id="pilot-source" for="pilot-entry"></label>
