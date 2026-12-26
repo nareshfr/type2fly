@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = ['afterlight-world', 'afterlight-infrastructure', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber', 'afterlight-reclaimed'].map(name =>
+const source = ['afterlight-world', 'afterlight-infrastructure', 'afterlight-city', 'afterlight-district', 'afterlight-expansion', 'afterlight-amber', 'afterlight-reclaimed', 'afterlight-whiteout'].map(name =>
   fs.readFileSync(__dirname + '/../' + name + '.js', 'utf8')).join('\n');
 const [World, build, capacity, district, expansion, climate, route, amber, amberConfig] = vm.runInThisContext(source + '\n;[AfterlightWorld,buildAfterlightCity,cityCapacity,buildHolographicDistrict,buildHolographicExpansion,holographicClimate,holographicRoute,buildAmberExpanse,AmberExpanse]');
 // Exercise the real shared meshes. The clearance proof below relies on
@@ -259,6 +259,42 @@ const [previews, buildReclaimed] = vm.runInNewContext(
   source + '\n' + previewSource + '\n[afterlightDistricts,buildReclaimedDistrict]');
 
 for (const preview of Object.values(previews)) {
+  if(preview.whiteout){
+    const polar=vm.runInNewContext(source+'\nWhiteout');
+    for(let i=0;i<200;i++){
+      const seed=(i*334711)>>>0;
+      const sites=new Set();
+      const generate=(slot,path,random,id)=>{
+        const blocks=[],counts={};
+        const site=polar.site(id,seed);
+        if(site)sites.add(site);
+        polar.build(id,seed,path,(kind,x,y,d,w,h,l,color,yaw=0,tilt=0)=>{
+          const span=w*cos(tilt)+h*sin(tilt);
+          const dx=(span*cos(yaw)+l*sin(yaw))/2;
+          const dy=(w*sin(tilt)+h*cos(tilt))/2;
+          const dz=(l*cos(yaw)+span*sin(yaw))/2;
+          assert.ok(w>0 && h>0 && l>0 && d-dz>=0 && d+dz<=L,site+' bounds '+kind);
+          const {left,right,low,high}=path.envelope(d-dz,d+dz);
+          assert.ok(x+dx<left-30 || x-dx>right+30 || y+dy<low-30 || y-dy>high+30,
+            'Whiteout clearance '+JSON.stringify({site,id,seed,kind,x,y,d,w,h,l}));
+          counts[kind]=(counts[kind]||0)+1;
+          assert.ok(counts[kind]<=capacity[kind],site+' capacity '+kind);
+          blocks.push([kind,x,y,d,w,h,l,color,yaw,tilt]);
+        });
+        assert.equal(Boolean(blocks.length),Boolean(site));
+        slot.blocks=blocks;
+      };
+      const route=World.create(seed,allocate,generate,preview.distance);
+      const first=JSON.stringify(route.slots.map(s=>s.data.blocks));
+      route.seek(preview.distance+9*L);
+      assert.equal(sites.size,4);
+      route.seek(960000+i*L);
+      route.seek(preview.distance);
+      assert.equal(JSON.stringify(route.slots.map(s=>s.data.blocks)),first);
+    }
+    console.log('Whiteout clearance, capacity and replay passed across 200 seeds');
+    continue;
+  }
   const buildPreview = (slot, path, random, id) => inspect(
     slot, path, random, preview.section(id),
     preview.holographic ? district : null,

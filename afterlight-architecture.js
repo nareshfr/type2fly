@@ -345,6 +345,28 @@ function afterlightMaterials(T, weather) {
       float wet=clamp(.35+.55*metal+stain*.7+water.y*.46,0.,1.)*(1.-amber);
       float visibility=visibleSky(world+n*1.35);
       float green=reclaimedAt(world);
+      float frost=smoothstep(-820.,0.,frostFront-world.z);
+      if(frost>0.){
+        vec2 p=uv+extent.xy*.73;
+        vec3 grainy=texture2D(grain,p/215.).rgb;
+        float thaw=texture2D(grain,p/vec2(270.,5700.)).r;
+        float lip=exp(-abs(extent.y*.5-panel.y)*.33);
+        float salt=texture2D(grain,p/1700.).b;
+        float snow=smoothstep(.54,.84,n.y+.36*lip+salt*.33+.21*thaw-.075*n.x);
+        float seam=min(abs(fract(p.x/8.)-.5),abs(fract(p.y/6.)-.5));
+        float joint=(1.-smoothstep(.002,.031,seam))*detail;
+        vec3 shade=vec3(.57,.69,.81)+vec3(.59,.54,.51)*max(0.,dot(n,normalize(vec3(-.76,.8,.39))));
+        float weathered=.68+.28*salt+.24*grainy.g-.25*thaw-.21*joint;
+        vec3 slab=tint*weathered*shade+.14*lip*thaw;
+        if(tint.b>tint.r+.14){
+          float rill=texture2D(grain,p/vec2(120.,4700.)).b;
+          slab=mix(vec3(.183,.34,.45),vec3(.711,.817,.854),.31*thaw+.61*rill+.12*grainy.r);
+        }
+        slab=mix(slab,vec3(.76,.84,.89)*(.91+.13*grainy.r),snow);
+        slab*=.61+.39*visibility;
+        if(frost>=1.)return slab;
+        return mix(reclaimedConcrete(n,eye,uv,visibility,detail),slab,frost);
+      }
       if(green>=1.)return reclaimedConcrete(n,eye,uv,visibility,detail);
       if(amber>=1.)return ruin(n,uv,visibility,grit,stain,mottling);
       float skyLight=max(0.,dot(n,vec3(-.215,.977,0.)));
@@ -515,6 +537,9 @@ function afterlightMaterials(T, weather) {
           ${emissive ? 'color*=1.-amberAt(world);' : ''}
           color=aerial(color,ray,d)+(shaft(ray,d)+installationMist(ray,d))*(1.-dust);
           gl_FragColor=vec4(graded(color,gl_FragCoord.xy/viewport.xy),1.);
+          #ifdef DISTANT_STATION
+            gl_FragColor.a=1.-smoothstep(1310.,1790.,-sight.z);
+          #endif
         }`
     });
     mat.onBeforeRender = bindShadow;

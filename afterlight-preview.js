@@ -4,6 +4,13 @@
 // entry supplies a representative route position and an optional mapping
 // from streamed section IDs to its existing compositions.
 const afterlightDistricts = {
+  whiteout: {
+    label: 'Whiteout',
+    whiteout: true,
+    get distance() { return Whiteout.preview; },
+    section: id => Math.max(Whiteout.first,id),
+    climate: () => ({ strength: 0, hue: 0 })
+  },
   reclaimed: {
     label: 'Reclaimed',
     reclaimed: true,

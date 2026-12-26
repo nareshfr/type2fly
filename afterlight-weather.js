@@ -31,6 +31,7 @@ const Midnight = (() => {
     const uniforms = {
       falls: { value: new Float32Array(12*4) }, heights: { value:new Float32Array(12) },
       fallCount:{value:0},
+      winter:{value:0}, frostFront:{value:-5000}, squall:{value:0},
       reclaimed: { value: 0 }, reclaimFront: { value: -5000 },
       velocity: { value: 0 },
       shipPosition: { value: new T.Vector3() },
@@ -63,7 +64,7 @@ const Midnight = (() => {
       uniform vec3 pools[3], viewport, beam, apron, strengths;
       uniform float clock, origin, beamPower, district, districtHue, dust, dustFront, chaseView;
       uniform float velocity, spans[2];
-      uniform float reclaimed, reclaimFront;
+      uniform float reclaimed, reclaimFront, winter, frostFront, squall;
       uniform vec4 falls[12];
       uniform float heights[12];
       uniform int fallCount;
@@ -155,6 +156,40 @@ const Midnight = (() => {
         float fine = textureLod(grain,uv/7680.+vec2(0.,clock/960.),.67).g;
         return coarse*.7 + fine*.3;
       }
+      vec3 polarSky(vec3 ray){
+        vec3 p=stable(cameraPosition)+ray*2360.;
+        float density=cloud(p);
+        float opening=exp(-3.3*length(ray.xy-vec2(-.31,.21)));
+        vec3 grey=mix(vec3(.745,.817,.884),vec3(.397,.529,.665),smoothstep(.01,.52,ray.y));
+        return grey+(density-.44)*.38+opening*vec3(.34,.31,.27)+squall*.09;
+      }
+      vec3 alpineAir(vec3 color,vec3 ray,float d){
+        vec3 p=stable(cameraPosition)+ray*d;
+        float vapor=cloud(p);
+        float drift=textureLod(grain,vec2(p.x+clock*8.,p.z+1.7*p.y)/30720.,1.59).g;
+        float layer=33.+(drift-.5)*623.+(vapor-.5)*194.;
+        float bank=exp(-abs(p.y-layer)*.012);
+        float low=1.-smoothstep(-120.,235.,p.y);
+        float veil=smoothstep(180.,840.,d)*bank*(.21+1.54*drift);
+        float depth=d*(.00032+.00037*low+.00012*vapor+.00137*squall)+veil;
+        depth+=smoothstep(120.,820.,d)*low*max(0.,.66-drift)*1.9;
+        // Low cloud fills hollows below the flight line. A broken
+        // second deck crosses the higher faces without hiding the peaks.
+        float deck=330.+(drift-.5)*740.+(vapor-.5)*192.;
+        float bank2=exp(-abs(p.y-deck)*.010);
+        depth+=smoothstep(350.,1450.,d)*bank2*(.21+1.7*drift);
+        float inversion=smoothstep(.44,.95,sin(stable(cameraPosition).z*.00102265386-.58));
+        float wisp=textureLod(grain,vec2(p.x+clock*13.,p.z)/30720.,.21).b;
+        float roll=drift*.38+vapor*.31+.31*wisp;
+        float floorCloud=(1.-smoothstep(-98.,38.,p.y+268.*(roll-.5)))*smoothstep(.28,.58,roll);
+        depth+=inversion*floorCloud*2.29*smoothstep(85.,400.,d);
+        vec3 sky=polarSky(ray);
+        vec3 mist=mix(vec3(.344,.47,.602)+.157*vapor,sky,smoothstep(250.,4300.,d));
+        mist+=vec3(.097,.096,.086)*bank+.078*bank2;
+        mist=mix(mist,vec3(.635,.705,.785)+.45*(roll-.5),inversion*floorCloud);
+        vec3 result=mix(color,mist,1.-exp(-depth*strengths.y));
+        return mix(result,sky,smoothstep(6400.,8550.,d));
+      }
       vec3 amberSky(vec3 direction, float disk) {
         float high=smoothstep(-.06,.52,direction.y);
         vec3 samplePoint=stable(cameraPosition)+direction*1480.;
@@ -181,6 +216,7 @@ const Midnight = (() => {
           float halo=exp(-3.9*length(direction.xy-vec2(-.27,.25)));
           daylight+=vec3(.53,.391,.21)*halo*gap;
         }
+        if(winter>0.)daylight=mix(daylight,polarSky(direction),winter);
         if(reclaimed>=1.)return daylight;
         float glow=exp(-3.8*length(direction.xy-vec2(.16,.12)));
         vec3 sky=mix(vec3(.214,.302,.353),vec3(.036,.083,.126),altitude);
@@ -236,6 +272,7 @@ const Midnight = (() => {
         if(reclaimed>0.){
           // Existing materials work in display space. Open the toe slightly
           // below the deep shade, and lift overcast midtones independently.
+          if(winter>0.)color=mix(color,vec3(dot(color,vec3(.22,.61,.17))),.17*winter);
           vec3 film=color*(1.15-.25*exp(-color*5.))-vec3(.018,.012,.006);
           color=mix(color,max(vec3(.025,.039,.041),film),reclaimed);
         }
@@ -244,6 +281,11 @@ const Midnight = (() => {
         return min(color,.68)+bright/(1.+bright*2.6)+grainValue*.012;
       }
       vec3 aerial(vec3 color, vec3 ray, float d) {
+        vec3 frozen;
+        if(winter>0.){
+          frozen=alpineAir(color,ray,d);
+          if(winter>=1.)return frozen;
+        }
         vec3 middle=stable(cameraPosition)+ray*(.54*d);
         vec3 endPoint=stable(cameraPosition)+ray*d;
         float clouds=cloud(middle);
@@ -318,6 +360,7 @@ const Midnight = (() => {
           mist=mix(mist,greyMist,reclaimed);
         }
         color=mix(color,mist,1.-exp(-optical));
+        if(winter>0.)color=mix(color,frozen,winter);
         return mix(color,sky,smoothstep(${AfterlightWorld.horizon-650}.,${AfterlightWorld.horizon}.,d));
       }`;
 
@@ -442,6 +485,37 @@ const Midnight = (() => {
         gl_FragColor=vec4(radiance,alpha);
       }`, 30, true, fieldGeometry);
     // Both weather effects reuse the same indexed seeds.
+    const snowfall=particles(settings.drops,`
+      varying vec2 flake;
+      varying float opacity;
+      void main(){
+        vec2 corner=vec2(gl_VertexID & 1,(gl_VertexID >> 1) & 1)-.5;
+        float seed=position.z;
+        bool closeSnow=position.x<.29;
+        vec3 start=position;
+        start.x=closeSnow?position.x/.29:(position.x-.29)/.71;
+        vec3 span=closeSnow?vec3(77.,46.,64.):vec3(370.,186.,384.);
+        float swirl=sin(clock*.74+seed*53.);
+        vec3 push=vec3((3.3+seed*3.)*clock+swirl*1.7,-clock*(1.+seed*1.9)+.6*swirl,0.);
+        vec3 p=mod(start*span+push-stable(cameraPosition)+span*.5,span)-span*.5;
+        p.z-=span.z*.5;
+        float depth=-p.z/span.z;
+        float fade=smoothstep(.05,.21,depth)*(1.-smoothstep(.73,.99,depth));
+        fade*=1.-smoothstep(.39,.5,max(abs(p.x/span.x),abs(p.y/span.y)));
+        p.x+=sin(clock*.45+depth*2.)*(1.+5.*squall);
+        vec4 eye=viewMatrix*vec4(cameraPosition+p,1.);
+        float size=max(.021+seed*.112,-eye.z*(2.4+3.*seed)/(projectionMatrix[1][1]*viewport.y));
+        eye.xy+=size*vec2(corner.x*(1.+squall)+corner.y*.52,corner.y);
+        flake=2.*corner;
+        opacity=fade*winter*(.19+.58*squall)*(.43+seed*.57);
+        gl_Position=projectionMatrix*eye;
+      }`,`
+      varying vec2 flake;
+      varying float opacity;
+      void main(){gl_FragColor=vec4(.953,.978,1.,exp(-2.6*dot(flake,flake))*opacity);}
+      `,32,false,fieldGeometry);
+    snowfall.visible=false;
+
     const dustField = particles(settings.drops, `
       varying vec2 coord;
       varying float opacity;
@@ -553,6 +627,7 @@ const Midnight = (() => {
       uniforms.fallCount.value=count;
       uniforms.origin.value = (world.distance-world.offset)%30720;
       uniforms.clock.value = seconds;
+      snowfall.visible=uniforms.winter.value>0;
       dustField.visible = uniforms.dust.value > 0;
       rain.visible = uniforms.dust.value < 1 && uniforms.reclaimed.value < 1;
       uniforms.beamPower.value = 0;

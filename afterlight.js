@@ -17,6 +17,7 @@
   const amberEnabled = locked ? Boolean(locked.amber) : entry !== 'midnight';
   const holographic = locked ? Boolean(locked.holographic) : entry !== 'midnight' && entry !== 'amber';
   const reclaimedEnabled = locked ? Boolean(locked.reclaimed) : entry !== 'midnight';
+  const polar=locked ? Boolean(locked.whiteout) : reclaimedEnabled;
   const seed = Math.trunc(setting('seed', 658, 0, 0xffffffff));
   const speed = setting('speed', 24, 1, 120);
   let renderer;
@@ -40,12 +41,25 @@
   );
   const { concrete, lights, sand, carving, foliage, flood } = afterlightMaterials(T, weather);
 
+  const terrain=polar?alpineTerrain(T,scene,weather,quality,seed):null;
   const cascade=reclaimedCascadeMaterial(T,weather);
   const mirror=reclaimedMirror(T,renderer,scene,weather,quality);
   let mirrorCalls=0, mirrorTriangles=0;
   const displaysEnabled = params.get('displays') !== '0';
   let waitingForPreview = Boolean(locked);
   const installations = afterlightInstallations(T, weather, draw, holographic);
+
+  // Beyond the main valley, reveal distant silhouettes over the mountain
+  // surface. Keep the normal opaque pass for nearby walls and other districts.
+  const distant = new Map();
+  if (polar) for (const mat of [concrete, lights]) {
+    const fade = new T.ShaderMaterial({
+      uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader,
+      defines: { DISTANT_STATION: 1 }, transparent: true
+    });
+    fade.onBeforeRender = mat.onBeforeRender;
+    distant.set(mat, fade);
+  }
 
   function allocate() {
     const group = new T.Group();
@@ -55,6 +69,7 @@
         kind === 'cascade' ? cascade : kind === 'flood' ? flood : kind === 'mask' ? carving :
         kind === 'sand' ? sand : kind === 'light' || kind === 'ring' ? lights : concrete;
       const mesh = new T.InstancedMesh(shapes[kind], material, capacity);
+      mesh.userData.solid = material;
       mesh.castShadow = material === carving || (material === concrete && kind !== 'fitting');
       if (material === foliage && quality !== 'low') {
         mesh.castShadow = true;
@@ -84,7 +99,7 @@
     function effect(type, x, y, d, size) {
       group.effects.push({ type, x, y, d, size });
     }
-    buildAfterlightCity(path, random, (kind, x, y, d, w, h, depth, color, yaw = 0, tilt = 0) => {
+    const place=(kind, x, y, d, w, h, depth, color, yaw = 0, tilt = 0) => {
       const mesh = group.batches[kind];
       if (mesh.count >= mesh.instanceMatrix.count) throw Error('Afterlight instance capacity exceeded');
       matrix.makeRotationY(yaw);
@@ -107,7 +122,12 @@
         effect(beacon ? 'beacon' : tint.b > tint.r ? 'cold' : 'halo', x, y, d, radius);
       }
       mesh.count++;
-    }, (x, y, d) => group.lamps.push({ x, y, d }), locked ? locked.section(section) : section, effect,
+    };
+    group.foundation=null;
+    if(polar && (locked?.whiteout || section>=Whiteout.first)){
+      group.foundation=Whiteout.build(section,seed,path,place);
+    }
+    else buildAfterlightCity(path, random, place, (x, y, d) => group.lamps.push({ x, y, d }), locked ? locked.section(section) : section, effect,
       (name, ...placement) => installations.place(group, name, ...placement),
       holographic ? buildHolographicDistrict : null,
       holographic ? buildHolographicExpansion : null,
@@ -148,6 +168,14 @@
       const start = camera.position.z - data.position.z;
       const end = start + AfterlightWorld.length;
       data.visible = start < horizon && end > (rear > 0 ? -horizon : 0);
+      const fading = Boolean(data.foundation) && start > 810;
+      if (data.fading !== fading) {
+        data.fading = fading;
+        for (const mesh of Object.values(data.batches)) {
+          const solid = mesh.userData.solid;
+          mesh.material = fading ? distant.get(solid) ?? solid : solid;
+        }
+      }
       // Handrails, ties and louvres share a small near-detail batch.
       const green = data.batches.flood.visible;
       data.batches.cascade.visible = green && start<1130 && data.batches.cascade.count>0;
@@ -163,6 +191,15 @@
   }
   function draw() {
     if (waitingForPreview) return;
+    const air=weather.uniforms;
+    const front=Whiteout.first*AfterlightWorld.length;
+    const cold=locked?.whiteout?1:polar?T.MathUtils.smoothstep(world.distance,front-1440,front):0;
+    air.winter.value=cold;
+    air.frostFront.value=locked?.whiteout?5000:polar?T.MathUtils.clamp(world.distance-world.offset-front,-5000,5000):-5000;
+    air.squall.value=T.MathUtils.smoothstep(Math.sin((world.distance-front)*.0021-1.6)+.23*Math.cos(elapsed*.13),.32,1.2);
+    terrain?.(world,cold>0);
+    const far=cold>0?9100:horizon+50;
+    if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     const here = world.point(0), gaze = world.point(100);
     camera.position.set(here.x, here.y, -world.offset);
     camera.lookAt(gaze.x, gaze.y - 6, -world.offset - 100);
@@ -193,16 +230,17 @@
     weather.uniforms.dustFront.value = lockedClimate?.dust ? 5000 : amberEnabled
       ? T.MathUtils.clamp(world.distance-world.offset-dustStart,-5000,5000)
       : -5000;
-    const air = weather.uniforms;
+
     const { frontStart, frontEnd } = ReclaimedDistrict;
-    air.reclaimed.value = locked?.reclaimed ? 1 : reclaimedEnabled
+    air.reclaimed.value = locked?.whiteout || locked?.reclaimed ? 1 : reclaimedEnabled
       ? T.MathUtils.smoothstep(world.distance, frontStart, frontEnd) : 0;
-    air.reclaimFront.value = locked?.reclaimed ? 5000 : reclaimedEnabled
+    air.reclaimFront.value = locked?.whiteout || locked?.reclaimed ? 5000 : reclaimedEnabled
       ? T.MathUtils.clamp(world.distance-world.offset-frontStart,-5000,5000) : -5000;
     air.dust.value *= 1-air.reclaimed.value;
     weather.update(world, camera, elapsed);
     installations.update(world, camera, elapsed, displaysEnabled);
-    mirror(camera);
+    if(cold<1)mirror(camera);
+    else air.mirrorStrength.value=0;
     mirrorCalls=air.mirrorStrength.value?renderer.info.render.calls:0;
     mirrorTriangles=air.mirrorStrength.value?renderer.info.render.triangles:0;
     renderer.render(scene, camera);
@@ -268,7 +306,7 @@
       },
       stats() {
         const { memory, render, programs } = renderer.info;
-        return { pilot: pilot?.stats(), reclaimed: weather.uniforms.reclaimed.value, dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
+        return { pilot: pilot?.stats(), whiteout:weather.uniforms.winter.value, reclaimed: weather.uniforms.reclaimed.value, dust: weather.uniforms.dust.value, district: weather.uniforms.district.value, seed, speed, quality, elapsed, fov: camera.fov, distance: world.distance, sections: world.slots.length,
           builds: world.builds, sources: weather.uniforms.signCount.value, ...memory, programs: programs.length, calls: render.calls+mirrorCalls, triangles: render.triangles+mirrorTriangles, mirrorCalls };
       }
     };
