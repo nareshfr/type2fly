@@ -281,20 +281,52 @@ const Midnight = (() => {
         }
         return result;
       }
+
+      // The scene shaders and painted textures already use display-like RGB.
+      // Their last step owns the tone curve before the default framebuffer.
+      vec3 correctedTone(vec3 color, float cold) {
+        const vec3 luma=vec3(.2126,.7152,.0722);
+        float lightness=dot(color,luma);
+        // Keep warm dust and cool ice. Correct the cast in the midtones and
+        // whites while avoiding a channel pedestal in the shadows.
+        vec3 balance=mix(vec3(.950,1.008,1.061),vec3(1.051,1.014,.968),cold);
+        color*=mix(vec3(1.),balance,smoothstep(.06,.68,lightness));
+        float grey=dot(color,luma);
+        float neutral=mix(.135,.27,cold)*smoothstep(.06,.45,grey);
+        color=mix(color,vec3(grey),neutral);
+
+        // A gentle toe deepens the darker midtones without a black floor.
+        float level=dot(color,luma);
+        float exposure=mix(1.027,.982,cold); // Display-level gain for the two test climates.
+        float toe=smoothstep(.025,.69,level);
+        color*=exposure*mix(.86,1.028,toe);
+        // Apply one shoulder gain to all channels, preserving their ratios.
+        float peak=max(color.r,max(color.g,color.b));
+        float knee=.77;
+        float bright=max(peak-knee,0.);
+        float compressed=min(peak,knee)+bright/(1.+4.65*bright);
+        return color*(compressed/max(peak,.00001));
+      }
+
       vec3 graded(vec3 color, vec2 uv) {
         vec2 p=uv-.5;
         float grainValue=texture2D(grain,gl_FragCoord.xy/256.).a-.5;
         color*=1.-(.32+.43*district)*dot(p,p);
+        // Blend the two test scenes into the existing route climate.
+        // Retain the established city and canal look at zero weight.
+        float correction=max(dust,winter);
+        float grainOffset=grainValue*.012;
+        if(correction>=1.)return correctedTone(max(color,0.),winter)+grainOffset;
+        vec3 legacy=color;
         if(reclaimed>0.){
-          // Existing materials work in display space. Open the toe slightly
-          // below the deep shade, and lift overcast midtones independently.
-          if(winter>0.)color=mix(color,vec3(dot(color,vec3(.22,.61,.17))),.17*winter);
-          vec3 film=color*(1.15-.25*exp(-color*5.))-vec3(.018,.012,.006);
-          color=mix(color,max(vec3(.025,.039,.041),film),reclaimed);
+          if(winter>0.)legacy=mix(legacy,vec3(dot(legacy,vec3(.22,.61,.17))),.17*winter);
+          vec3 film=legacy*(1.15-.25*exp(-legacy*5.))-vec3(.018,.012,.006);
+          legacy=mix(legacy,max(vec3(.025,.039,.041),film),reclaimed);
         }
-        // Gentle shoulder retains amber highlights instead of clipping them.
-        vec3 bright=max(color-.68,0.);
-        return min(color,.68)+bright/(1.+bright*2.6)+grainValue*.012;
+        vec3 bright=max(legacy-.68,0.);
+        legacy=min(legacy,.68)+bright/(1.+bright*2.6);
+        if(correction>0.)legacy=mix(legacy,correctedTone(max(color,0.),winter),correction);
+        return legacy+grainOffset;
       }
       vec3 aerial(vec3 color, vec3 ray, float d) {
         vec3 frozen;

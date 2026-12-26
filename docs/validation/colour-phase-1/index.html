@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterlight · Colour correction</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;background:#101318;color:#f3f2ed;font:1rem/1.55 system-ui,sans-serif;max-width:1664px;padding:3vw}
+h1{font-size:clamp(2rem,5vw,4rem);letter-spacing:-.04em;line-height:1.08;margin:1rem 0}
+h2{margin-top:2.5rem}
+p,figcaption{color:#c1c9d0}
+a{color:#acdcd8;text-underline-offset:.22em}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem 1.1rem}
+legend{margin-bottom:.5rem}
+figure{margin:0}
+img{display:block;width:100%;height:auto}
+figcaption{margin-top:.35rem}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:1rem}
+body:has(#before:checked) .after,body:has(#after:checked) .before{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>Afterlight colour correction</h1>
+<p>Matched gameplay at 1280 × 720, High, seed 658 and weather time 8 seconds. The baseline is commit 89adad4.</p>
+<p><a href="../../../afterlight.html?mode=play">Play Afterlight</a> · <a href="timings.csv">Frame timing data</a></p>
+<fieldset><legend>Show gameplay captures</legend>
+<label><input type="radio" name="view" checked> Both</label>
+<label><input type="radio" name="view" id="before"> Before</label>
+<label><input type="radio" name="view" id="after"> After</label>
+</fieldset></header><main>
+<section><h2>Amber</h2>
+<h3>Weathered concrete and low sun · 13.30 km</h3>
+<div class="pair">
+<figure class="before"><a href="13300-before.jpg"><img src="13300-before.jpg" width="1280" height="720" alt="Weathered concrete and low sun before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="13300-after.jpg"><img src="13300-after.jpg" width="1280" height="720" alt="Weathered concrete and low sun after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Sandstone and dust · 15.04 km</h3>
+<div class="pair">
+<figure class="before"><a href="15040-before.jpg"><img src="15040-before.jpg" width="1280" height="720" alt="Sandstone and dust before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="15040-after.jpg"><img src="15040-after.jpg" width="1280" height="720" alt="Sandstone and dust after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Dunes and broken calendar · 18.24 km</h3>
+<div class="pair">
+<figure class="before"><a href="18240-before.jpg"><img src="18240-before.jpg" width="1280" height="720" alt="Dunes and broken calendar before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="18240-after.jpg"><img src="18240-after.jpg" width="1280" height="720" alt="Dunes and broken calendar after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section><h2>Whiteout</h2>
+<h3>Station and dark rock · 46.16 km</h3>
+<div class="pair">
+<figure class="before"><a href="46160-before.jpg"><img src="46160-before.jpg" width="1280" height="720" alt="Station and dark rock before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="46160-after.jpg"><img src="46160-after.jpg" width="1280" height="720" alt="Station and dark rock after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Reservoir and ice · 49.30 km</h3>
+<div class="pair">
+<figure class="before"><a href="49300-before.jpg"><img src="49300-before.jpg" width="1280" height="720" alt="Reservoir and ice before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="49300-after.jpg"><img src="49300-after.jpg" width="1280" height="720" alt="Reservoir and ice after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Glacier and snow shelves · 57.50 km</h3>
+<div class="pair">
+<figure class="before"><a href="57500-before.jpg"><img src="57500-before.jpg" width="1280" height="720" alt="Glacier and snow shelves before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="57500-after.jpg"><img src="57500-after.jpg" width="1280" height="720" alt="Glacier and snow shelves after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Bright cloud break · 58.90 km</h3>
+<div class="pair">
+<figure class="before"><a href="58900-before.jpg"><img src="58900-before.jpg" width="1280" height="720" alt="Bright cloud break before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="58900-after.jpg"><img src="58900-after.jpg" width="1280" height="720" alt="Bright cloud break after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section><h2>District checks</h2>
+<h3>Holographic · 0.00 km</h3>
+<div class="pair">
+<figure class="before"><a href="0-before.jpg"><img src="0-before.jpg" width="1280" height="720" alt="Holographic before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="0-after.jpg"><img src="0-after.jpg" width="1280" height="720" alt="Holographic after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Midnight · 9.42 km</h3>
+<div class="pair">
+<figure class="before"><a href="9420-before.jpg"><img src="9420-before.jpg" width="1280" height="720" alt="Midnight before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="9420-after.jpg"><img src="9420-after.jpg" width="1280" height="720" alt="Midnight after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Reclaimed · 34.60 km</h3>
+<div class="pair">
+<figure class="before"><a href="34600-before.jpg"><img src="34600-before.jpg" width="1280" height="720" alt="Reclaimed before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="34600-after.jpg"><img src="34600-after.jpg" width="1280" height="720" alt="Reclaimed after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Amber into Reclaimed · 32.90 km</h3>
+<div class="pair">
+<figure class="before"><a href="32900-before.jpg"><img src="32900-before.jpg" width="1280" height="720" alt="Amber into Reclaimed before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="32900-after.jpg"><img src="32900-after.jpg" width="1280" height="720" alt="Amber into Reclaimed after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Reclaimed into Whiteout · 45.50 km</h3>
+<div class="pair">
+<figure class="before"><a href="45500-before.jpg"><img src="45500-before.jpg" width="1280" height="720" alt="Reclaimed into Whiteout before colour correction"></a><figcaption>Before</figcaption></figure>
+<figure class="after"><a href="45500-after.jpg"><img src="45500-after.jpg" width="1280" height="720" alt="Reclaimed into Whiteout after colour correction"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+</main></body></html>
